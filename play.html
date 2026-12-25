@@ -1,0 +1,1619 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <title>Headline Hustle — Play in Browser (v1.2.0)</title>
+  <meta name="theme-color" content="#161412">
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #161412;
+      color: #f6f2e9;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    #stage {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at 50% 45%, #24201c 0%, #141210 100%);
+      overflow: hidden;
+    }
+
+    canvas#game {
+      display: block;
+      touch-action: none;
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.52);
+      border-radius: 6px;
+    }
+
+    canvas#game.hide-cursor { cursor: none; }
+
+    /* Compact floating top-right web controls */
+    .web-controls {
+      position: fixed;
+      top: max(10px, env(safe-area-inset-top));
+      right: max(10px, env(safe-area-inset-right));
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      z-index: 20;
+    }
+
+    .ctrl-pill {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      min-height: 40px;
+      padding: 0 14px;
+      border-radius: 999px;
+      border: 1.5px solid rgba(255, 253, 246, 0.28);
+      background: rgba(29, 27, 24, 0.78);
+      color: #fffdf6;
+      backdrop-filter: blur(16px) saturate(160%);
+      -webkit-backdrop-filter: blur(16px) saturate(160%);
+      font: 700 13px/1 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      text-decoration: none;
+      cursor: pointer;
+      transition: transform 100ms ease, background-color 120ms ease;
+    }
+
+    .ctrl-pill:hover { background: rgba(45, 42, 37, 0.92); }
+    .ctrl-pill:active { transform: scale(0.95); }
+    .ctrl-pill.muted { background: rgba(140, 44, 40, 0.86); }
+
+    /* Mobile/Tablet floating thumb-friendly SNAP shutter button */
+    #snapBtn {
+      display: none;
+      position: fixed;
+      right: max(18px, env(safe-area-inset-right));
+      bottom: max(20px, env(safe-area-inset-bottom));
+      z-index: 22;
+      width: 82px;
+      height: 82px;
+      border-radius: 50%;
+      border: 4px solid #1d1b18;
+      background: radial-gradient(circle at 35% 30%, #ff635b 0%, #e02e29 72%);
+      color: #fff;
+      font: 900 14px/1 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      letter-spacing: 0.08em;
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.44), 0 0 0 4px rgba(255, 253, 246, 0.88);
+      cursor: pointer;
+      touch-action: manipulation;
+      transition: transform 90ms ease;
+    }
+
+    #snapBtn:active { transform: scale(0.90); }
+    #snapBtn.ready {
+      background: radial-gradient(circle at 35% 30%, #52df91 0%, #2fb872 72%);
+      box-shadow: 0 10px 26px rgba(47, 184, 114, 0.45), 0 0 0 4px rgba(255, 253, 246, 0.96);
+    }
+
+    #touchHint {
+      display: none;
+      position: fixed;
+      left: max(14px, env(safe-area-inset-left));
+      bottom: max(18px, env(safe-area-inset-bottom));
+      z-index: 18;
+      padding: 8px 14px;
+      border-radius: 999px;
+      background: rgba(29, 27, 24, 0.72);
+      border: 1px solid rgba(255, 253, 246, 0.22);
+      color: rgba(255, 253, 246, 0.92);
+      font-size: 12px;
+      font-weight: 700;
+      pointer-events: none;
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+    }
+
+    @media (max-width: 640px) {
+      .ctrl-pill { min-height: 36px; padding: 0 11px; font-size: 12px; }
+      #snapBtn { width: 74px; height: 74px; font-size: 13px; }
+    }
+  </style>
+</head>
+<body>
+  <div id="stage">
+    <canvas id="game" width="1280" height="720" aria-label="Headline Hustle Game Canvas"></canvas>
+  </div>
+
+  <div class="web-controls" aria-label="Quick controls">
+    <button class="ctrl-pill" id="btnMute" type="button" title="Mute Audio (M)">Audio</button>
+    <button class="ctrl-pill" id="btnPause" type="button" title="Pause (ESC)">Pause</button>
+    <a class="ctrl-pill" href="./index.html">Back to Site</a>
+  </div>
+
+  <div id="touchHint">Drag to aim &bull; Tap SNAP</div>
+  <button id="snapBtn" type="button" aria-label="Snap Photo">SNAP</button>
+
+  <script>
+  (() => {
+    'use strict';
+
+    const W = 1280, H = 720;
+    const VF_W = 248, VF_H = 166;
+    const HINT_DELAY = 10.0;
+    const VERSION = '1.2.0';
+    const PLAZA = { x1: 84, y1: 334, x2: 1196, y2: 670 };
+
+    const C = {
+      paper: '#f6f2e9', paperDark: '#e7e0d1', paperAlert: '#f4dad2', paperUfo: '#e0e9f4',
+      plazaTile: '#eee9dc', plazaAlt: '#e4decf', ink: '#1d1b18', shadow: 'rgba(29,27,24,0.18)',
+      roundie: '#f06c59', roundieSh: '#c94b3a', blockie: '#54a6eb', blockieSh: '#347fc1',
+      alien: '#66e06b', alienSh: '#3da842', blush: 'rgba(252,143,158,0.62)',
+      bomber: '#fad138', bomberSh: '#d4a114', sheriff: '#c28f52', presSuit: '#384770',
+      newsRed: '#e02e29', newsYellow: '#fcd624', gold: '#fac224', mint: '#33c275',
+      violet: '#9961e0', pink: '#f56b99', orange: '#f58a2e', teal: '#2eb0a6',
+      leaf: '#68b85e', leafSh: '#4d9645', wood: '#9e6b43', woodSh: '#7a4f2d',
+      stone: '#a8a399', stoneSh: '#848078', bezel: '#383430', screenBg: '#1d2228',
+      silver: '#d1d6db', dirt: '#8c6642', bankWall: '#f7ece0', bankRoof: '#cf5247'
+    };
+
+    const FONT_DISP = 'Impact, "Arial Black", "Segoe UI", sans-serif';
+    const FONT_UI   = '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif';
+
+    const STAGES = [
+      { id: 1,  name: 'SMALL-TOWN BUZZ',          sub: 'Morning Plaza',           intro: 'Welcome to Channel 4. Frame hats, snacks, and friendly high-fives cleanly inside the viewfinder.',                 lesson: 'Echo Chamber Lesson: What you spotlight first quietly sets the mood for everyone watching.',                     timer: 72, startHype: 38, drain: 2.6, goal: 100, bombers: 0, folx: 22, mode: 'hype',  accent: C.mint,    weather: 'sunny' },
+      { id: 2,  name: 'FASHION & CONGA FEVER',    sub: 'One Dance Starts a Wave', intro: 'Oversized hats and spontaneous conga lines sweep the square. Watch for the Photobomber alert badge.',             lesson: 'Echo Chamber Lesson: Joy spreads just as fast as outrage when you choose to amplify it.',                        timer: 72, startHype: 36, drain: 2.8, goal: 105, bombers: 1, folx: 24, mode: 'hype',  accent: C.violet,  weather: 'sunny' },
+      { id: 3,  name: 'CANDY-BANK ROBBERY',       sub: 'Heist Live on Air',       intro: 'Masked bandits are emptying the Candy Bank vault. Catch the getaway, banana slips, bush hides, and arrest.',      lesson: 'Echo Chamber Lesson: Framing a caper with humor informs the town without turning it into fear.',                 timer: 74, startHype: 35, drain: 3.0, goal: 115, bombers: 1, folx: 22, mode: 'hype',  accent: C.orange,  weather: 'sunny',  hasBank: true },
+      { id: 4,  name: 'RUMOR MILL CHAOS',         sub: 'Clout Over Reality',      intro: 'Everyone is fake-fainting for attention. Keep the feed fresh by alternating scandals with genuine kindness.',      lesson: 'Echo Chamber Lesson: Cheap gossip breeds fake anxiety; spotlighting kindness breaks the loop.',                  timer: 70, startHype: 35, drain: 3.1, goal: 115, bombers: 2, folx: 26, mode: 'hype',  accent: C.newsRed, weather: 'sunset' },
+      { id: 5,  name: 'THE NUCLEAR SITUATION',    sub: 'Emergency Broadcast',     intro: 'The President accidentally broadcast a doomsday alert. Calm Panic to 0% with hugs, music, or the burrito twist.', lesson: 'Fact-Check Lesson: Panic travels faster than truth — pause to verify before hitting broadcast.',                 timer: 78, startHype: 100, drain: 1.2, goal: 0,  bombers: 2, folx: 24, mode: 'panic', accent: C.newsRed, weather: 'sunny',  hasPodium: true },
+      { id: 6,  name: 'PEACE FESTIVAL ENCORE',    sub: 'A Shadow Overhead',       intro: 'Crisis averted and the town celebrates — until a curious flying saucer shadow glides across the pavement.',       lesson: 'Perspective Lesson: After a scare, shared celebration heals faster than hunting for the next alarm.',            timer: 68, startHype: 40, drain: 3.1, goal: 115, bombers: 1, folx: 26, mode: 'hype',  accent: C.gold,    weather: 'night',  isFestival: true, saucerShadow: true },
+      { id: 7,  name: 'UFO & TIN-FOIL PANIC',     sub: 'Disco From Beyond',       intro: 'A harmless saucer beams disco lights onto the square. Snap alien selfies and calm moonwalking skeptics.',         lesson: 'Fact-Check Lesson: Fear paints strangers as threats until curiosity reveals they are just neighbors.',           timer: 76, startHype: 100, drain: 1.3, goal: 0,  bombers: 2, folx: 24, mode: 'panic', accent: C.alien,   weather: 'night',  hasUFO: true },
+      { id: 8,  name: 'CAT & PUPPY TAKEOVER',     sub: 'Maximum Fluff',           intro: 'Dozens of strays wander onto the plaza under cozy rain. Frame multi-pet piles and bright umbrellas!',            lesson: 'Empathy Lesson: Small, gentle moments can lower a whole crowd\'s temperature in seconds.',                       timer: 72, startHype: 38, drain: 3.3, goal: 120, bombers: 2, folx: 22, mode: 'hype',  accent: C.pink,    weather: 'rain',   hasPets: true },
+      { id: 9,  name: 'INFLUENCER MELTDOWN',      sub: 'Golden Selfie-Stick',     intro: 'A celebrity influencer arrives with bodyguards and a crowd stampede. Catch their clumsy slip live on air.',        lesson: 'Authenticity Lesson: Chasing perfection makes everyone anxious; honest bloopers bring us closer.',               timer: 70, startHype: 38, drain: 3.5, goal: 125, bombers: 2, folx: 24, mode: 'hype',  accent: C.gold,    weather: 'sunset', hasVIP: true },
+      { id: 10, name: 'ICE-CREAM TRUCK MELTDOWN', sub: 'Scoops in Crisis',        intro: 'The beloved Ice-Cream Truck broke down mid-jingle in the rain. Snap juggling scoops and the mechanic\'s fix.',    lesson: 'Community Lesson: When things break down, spotlighting helpers inspires others to pitch in.',                    timer: 70, startHype: 38, drain: 3.6, goal: 125, bombers: 2, folx: 24, mode: 'hype',  accent: C.pink,    weather: 'rain',   hasTruck: true },
+      { id: 11, name: 'UNDERGROUND MOLE HEIST',   sub: 'The Bandits Return',      intro: 'The Candy-Bank crew tunnels up through dirt mounds. Stay sharp and snap them the moment they peek out.',          lesson: 'Accountability Lesson: Sleight of hand falls apart the moment patient reporters stay focused.',                  timer: 72, startHype: 36, drain: 3.8, goal: 130, bombers: 2, folx: 22, mode: 'hype',  accent: C.dirt,    weather: 'sunny',  hasMoles: true },
+      { id: 12, name: 'RIVAL NEWS VAN SABOTAGE',  sub: 'Double Ambush',           intro: 'A tabloid van parks nearby and deploys twice the photobombers. Out-time them to win the ratings war.',              lesson: 'Fact-Check Lesson: The loudest megaphone rarely holds the truth — stay calm and out-check the noise.',           timer: 72, startHype: 38, drain: 4.0, goal: 135, bombers: 4, folx: 24, mode: 'hype',  accent: C.newsRed, weather: 'sunny',  hasNewsVan: true },
+      { id: 13, name: 'MAYOR DEBATE CIRCUS',      sub: 'Roundie vs. Blockie',     intro: 'Rival mayors trade wild promises across twin podiums. Capture their theatrics and the fair-play handshake.',       lesson: 'Civility Lesson: Conflict gets quick clicks, yet common ground is what actually serves a town.',                 timer: 72, startHype: 38, drain: 4.0, goal: 135, bombers: 2, folx: 24, mode: 'hype',  accent: C.blockie, weather: 'sunset', hasDebate: true },
+      { id: 14, name: 'HERO COSTUME CRAZE',       sub: 'Cardboard Justice',       intro: 'Inspired by your headlines, citizens don cardboard capes. Catch heroic poses and inevitable cape trips.',         lesson: 'Empathy Lesson: People mirror the heroes they see on screen — reward heart over bravado.',                       timer: 70, startHype: 38, drain: 4.2, goal: 140, bombers: 3, folx: 26, mode: 'hype',  accent: C.violet,  weather: 'sunny',  hasHeroes: true },
+      { id: 15, name: 'THE DOUBLE CRISIS',        sub: 'Meteor & Glitch',         intro: 'The Jumbotron glitches as a cardboard meteor approaches. Frame the Alien-President pinata reveal to save town.',  lesson: 'Fact-Check Lesson: When headlines glitch and fear peaks, check the source before repeating the storm.',          timer: 80, startHype: 100, drain: 1.6, goal: 0,  bombers: 3, folx: 24, mode: 'panic', accent: C.newsRed, weather: 'night',  hasDoubleCrisis: true },
+      { id: 16, name: 'GRAND VIRAL FINALE',       sub: 'All-Star Broadcast',      intro: 'Every character returns under the starry night sky! Reach 150 Hype to unlock the Hall of Fame Scrapbook.',         lesson: 'The Big Picture: Every lens is a megaphone — use yours to lift truth, humor, and kindness.',                     timer: 82, startHype: 42, drain: 4.8, goal: 150, bombers: 3, folx: 28, mode: 'hype',  accent: C.gold,    weather: 'night',  isFinale: true },
+    ];
+
+    const ENDLESS_STAGE = {
+      id: 0, name: 'ENDLESS PLAZA SANDBOX', sub: 'All Events • No Timer',
+      intro: 'Every trend, bandit, UFO, stray pet, and rival news van converges with rotating weather moods. Chase your best Hype & Streak!',
+      lesson: 'Sandbox Mode: Experiment with every headline and see what kind of culture your lens creates.',
+      timer: 9999, startHype: 55, drain: 2.3, goal: 500, bombers: 2, folx: 26,
+      mode: 'hype', accent: C.gold, hasBank: true, hasUFO: true, hasPets: true, hasNewsVan: true, isEndless: true
+    };
+
+    const ACHIEVEMENTS = [
+      { id: 'first_scoop',         title: 'First Scoop',         desc: 'Publish your very first Breaking News broadcast.',                col: C.mint,    icon: 'cam' },
+      { id: 'candy_scoop',         title: 'Candy-Bank Scoop',    desc: 'Catch a Candy-Bank Bandit red-handed with a $ sack.',             col: C.orange,  icon: 'bag' },
+      { id: 'fact_checker',        title: 'Fact-Checker',        desc: 'Calm the President\'s Nuclear Burrito panic down to 0%.',         col: C.teal,    icon: 'check' },
+      { id: 'close_encounter',     title: 'Close Encounter',     desc: 'Photograph the UFO or a tin-foil hat moonwalker.',                col: C.alien,   icon: 'ufo' },
+      { id: 'pulitzer_paws',       title: 'Pulitzer Paws',       desc: 'Capture 3 or more cats & puppies in a single frame.',             col: C.pink,    icon: 'paw' },
+      { id: 'untouchable_lens',    title: 'Untouchable Lens',    desc: 'Complete any chapter with zero photobombs and zero boring shots.', col: C.blockie, icon: 'star' },
+      { id: 'kindness_ambassador', title: 'Kindness Ambassador', desc: 'Finish the 16-chapter story with a high Kindness rating.',        col: C.gold,    icon: 'heart' },
+      { id: 'press_legend',        title: 'Press Legend',        desc: 'Reach 500+ Hype in Endless Plaza Sandbox mode.',                  col: C.violet,  icon: 'crown' },
+    ];
+
+    const TRENDS = {
+      hat:       { label: 'HAT FEVER',       tag: 'FASHION',    col: C.violet,  hype: 28, panic: -10, sub: 'Oversized headwear sweeps the square.', headlines: ['NEW TREND: Scientists confirm silly hats make a simple person 400% better!', 'FASHION ALERT: Local trendsetter proves giant headgear solves all life problems!', 'STYLE WATCH: Hatless citizens suddenly feel terribly underdressed in public!'] },
+      conga:     { label: 'CONGA CRAZE',     tag: 'DANCE',      col: C.orange,  hype: 30, panic: -12, sub: 'Roundies and Blockies lock into a groove.', headlines: ['PLAZA FEVER: Unstoppable conga line blocks traffic as rhythm infects everyone!', 'LIVE UPDATE: Roundies and Blockies lock elbows for a record-breaking groove!', 'BREAKING BEAT: One groovy citizen accidentally starts a twelve-person parade!'] },
+      drama:     { label: 'RUMOR DRAMA',     tag: 'SCANDAL',    col: C.newsRed, hype: 28, panic: 8,   sub: 'Theatrical gossip ripples through town.', headlines: ['SHOCKING GOSSIP: Dramatic ice-cream meltdown sparks town-wide fainting epidemic!', 'SCANDAL ALERT: Neighbors dramatically gasp into thin air just to get on TV!', 'LIVE GOSSIP: Local rumor doubles in size every time it crosses the fountain!'] },
+      wholesome: { label: 'WHOLESOME HUG',   tag: 'COMMUNITY',  col: C.mint,    hype: 36, panic: -28, sub: 'Genuine warmth calms the entire plaza.', headlines: ['HEARTWARMING: Cross-tribe high-five officially cancels town panic and restores peace!', 'GOOD NEWS: Roundie and Blockie share an ice cream cone under the fountain!', 'PLAZA UNITY: Spontaneous hug breaks out and melts every grumpy frown!'] },
+      music:     { label: 'CALMING JAMS',    tag: 'CULTURE',    col: C.teal,    hype: 32, panic: -26, sub: 'A gentle acoustic groove steadies town.', headlines: ['CHILL ALERT: Street musician plays one sweet tune and lowers blood pressure!', 'ACOUSTIC SCOOP: Gentle plaza melody replaces shouting with happy humming!', 'SOUND WAVE: Soothing chords drift across the fountain to quiet the crowd!'] },
+      bandit:    { label: 'CANDY HEIST',     tag: 'CRIME',      col: C.orange,  hype: 34, panic: 0,   sub: 'Viewers lock in on the candy caper.', headlines: ['CRIME ALERT: Striped robber found robbing the Candy Bank in broad daylight!', 'LIVE HEIST: Masked burglar tiptoes across plaza with giant gumdrop sack!', 'VAULT REPORT: Five hundred sour gummies vanish while everyone watches the TV!'] },
+      trip:      { label: 'BANANA TRIP-UP',  tag: 'SLAPSTICK',  col: C.gold,    hype: 38, panic: 0,   sub: 'Peak physical comedy dominates the feed.', headlines: ['LIVE CHASE: Bandit slips on rogue banana peel while hauling giant candy sack!', 'COMEDY GOLD: Local heist derailed by one strategically dropped fruit peel!', 'INSTANT REPLAY: Banana peel wins Employee of the Month at Candy Bank!'] },
+      bust:      { label: 'SHERIFF BUST',    tag: 'JUSTICE',    col: C.blockie, hype: 46, panic: 0,   sub: 'The square erupts in relieved applause.', headlines: ['JUSTICE SERVED: Sheriff corners candy bandit live on air and saves vault!', 'LAW & ORDER: Fastest whistle in the county halts the great candy caper!', 'CASE CLOSED: Candy Bank announces free taste-testing after daring rescue!'] },
+      burrito:   { label: 'BURRITO TWIST',   tag: 'PLOT TWIST', col: C.pink,    hype: 48, panic: -46, sub: 'The most delicious false alarm in history.', headlines: ['FALSE ALARM: President admits doomsday siren was just a smoking microwave burrito!', 'EMERGENCY OVER: Nuclear button turns out to be the extra-cheese snack timer!', 'GLOBAL RELIEF: Town cancels bunker plans after smelling delicious melted cheddar!'] },
+      alien:     { label: 'ALIEN SELFIE',    tag: 'SCI-FI',     col: C.alien,   hype: 40, panic: -32, sub: 'Turns out galactic guests have rhythm.', headlines: ['FIRST CONTACT: Friendly alien lands in plaza just to show off disco moves!', 'SPACE UPDATE: Glowing saucer turns out to be an intergalactic party bus!', 'EXCLUSIVE PHOTO: Extraterrestrial visitor flashes peace sign right at Channel 4!'] },
+      tinfoil:   { label: 'TIN-FOIL STYLE',  tag: 'TRENDING',   col: C.silver,  hype: 30, panic: -16, sub: 'Skeptics invent a shiny fashion wave.', headlines: ['SHINY TREND: Skeptics fold kitchen foil into cones and spark fashion wave!', 'COSMIC CHIC: Alien visitors applaud the locals for embracing shiny headwear!', 'STYLE REPORT: Zero-gravity moonwalking spreads faster than the saucer rumors!'] },
+      pets:      { label: 'PUPPY & CAT PILE',tag: 'FEEL-GOOD',  col: C.pink,    hype: 36, panic: -24, sub: 'Nobody stays grumpy near puppies.', headlines: ['FLUFF ALERT: Stray kitten claims a Blockie\'s head and refuses to leave!', 'BREAKING PAWS: Adorable puppy parade completely halts all arguing in plaza!', 'ADOPTION FRENZY: Every stray in the square finds a home before lunchtime!'] },
+      vip:       { label: 'VIP STAMPEDE',    tag: 'CELEBRITY',  col: C.orange,  hype: 32, panic: 0,   sub: 'Watch closely for the inevitable slip.', headlines: ['CELEB ALERT: Famous influencer parades through plaza waving golden selfie-stick!', 'FLASH FRENZY: Crowds rush the fountain just to catch a blurry autograph!'] },
+      vipslip:   { label: 'VIP SELFIE SLIP', tag: 'EXCLUSIVE',  col: C.gold,    hype: 42, panic: 0,   sub: 'A candid moment beats a staged pose.', headlines: ['CAUGHT ON TAPE: Mega-influencer trips mid-pose while admiring golden selfie-stick!', 'CANDID SCOOP: Unfiltered stumble earns three times more likes than staged pose!'] },
+      truckfix:  { label: 'TRUCK REPAIRED',  tag: 'GOOD NEWS',  col: C.mint,    hype: 44, panic: 0,   sub: 'Cool heads and a wrench restore dessert.', headlines: ['HERO MECHANIC: Local wrench expert saves melting ice-cream truck in record time!', 'SWEET VICTORY: Free double-scoop cones handed out after dramatic hood repair!'] },
+      juggle:    { label: 'CONE JUGGLING',   tag: 'TALENT',     col: C.pink,    hype: 34, panic: 0,   sub: 'Frantic scoops defy physics overhead.', headlines: ['TALENT SHOW: Brave vendor juggles three towering cones without losing a cherry!', 'APPLAUSE METER: Crowd erupts after perfect triple landing on waffle cones!'] },
+      mole:      { label: 'MOLE-BANDIT POP', tag: 'CAUGHT',     col: C.dirt,    hype: 42, panic: 0,   sub: 'Nice try taking the scenic route underground.', headlines: ['UNDERGROUND SCOOP: Candy bandit pops straight out of freshly dug dirt mound!', 'WHACK-A-CROOK: Channel 4 tracks sneaky tunnel heist across the whole plaza!'] },
+      tabloid:   { label: 'RIVAL NEWS VAN',  tag: 'RIVALRY',    col: C.newsRed, hype: 34, panic: 0,   sub: 'Timing beats volume every single time.', headlines: ['RATINGS WAR: Rival tabloid van out-scooped live on Channel 4\'s home turf!', 'SCOOP VICTORY: Timing and honesty beat giant megaphone speakers every time!'] },
+      debate:    { label: 'MAYOR FACE-OFF',  tag: 'ELECTION',   col: C.blockie, hype: 34, panic: 0,   sub: 'Hold out for the bipartisan handshake.', headlines: ['ELECTION CIRCUS: Roundie and Blockie trade dramatic promises across twin podiums!', 'DEBATE UPDATE: Both candidates vow unlimited sprinkles and bigger park benches!'] },
+      handshake: { label: 'FAIR HANDSHAKE',  tag: 'UNITY',      col: C.mint,    hype: 46, panic: 0,   sub: 'One handshake calms the whole debate.', headlines: ['UNITY MOMENT: Rival mayors shock reporters with genuine fair-play handshake!', 'CIVILITY WINS: Both candidates agree to share the victory cake together!'] },
+      hero:      { label: 'CARDBOARD HERO',  tag: 'LOCAL',      col: C.violet,  hype: 36, panic: 0,   sub: 'Enthusiasm scores ten out of ten.', headlines: ['LOCAL HERO: Caped citizen bravely rescues sleepy cat from very low bench!', 'COSTUME CRAZE: Duct-tape armor officially declared trending by fashion desk!'] },
+      capetrip:  { label: 'CAPE PRATFALL',   tag: 'COMEDY',     col: C.gold,    hype: 42, panic: 0,   sub: 'Every origin story has a blooper reel.', headlines: ['NO CAPES: Cardboard hero nails epic landing straight onto own cape!', 'CROWD FAVORITE: Even the confused cat gives the landing nine out of ten!'] },
+      pinata:    { label: 'METEOR PINATA',   tag: 'REVEAL',     col: C.pink,    hype: 52, panic: -52, sub: 'A double crisis turns into a block party.', headlines: ['DOUBLE RELIEF: Approaching cardboard meteor revealed to be a giant party pinata!', 'EARTH SAVED: Glitchy Jumbotron clears up as confetti blankets the entire plaza!'] },
+      umbrella:  { label: 'UMBRELLA STYLE',  tag: 'RAINY DAY',  col: C.blockie, hype: 30, panic: -18, sub: 'Colorful umbrellas brighten the rain.', headlines: ['COZY FORECAST: Colorful umbrellas bloom across the town square in the drizzle!', 'RAINY REPORT: Puddle-jumping neighbors turn a wet afternoon into a parade!', 'STYLE WATCH: Polka-dot parasols officially defeat gloomy skies on Channel 4!'] },
+      sign:      { label: 'DOOMSDAY SIGN',   tag: 'ALARM',      col: C.newsYellow, hype: -10, panic: 8, sub: 'During a crisis, aim at hugs or music.', headlines: ['ALARMIST ALERT: Panicked citizen waves cardboard sign claiming doom maybe soon!', 'MEDIA TIP: Look past loud warnings and photograph calm neighbors instead!'] },
+      panic:     { label: 'STOKING PANIC',   tag: 'PENALTY',    col: C.newsRed, hype: -12, panic: 10,  sub: 'Hugs, music, and snacks lower panic.', headlines: ['PANIC SPIKE: Broadcasting screaming crowds makes the entire town run faster!', 'TRY AGAIN: Seek out soothing music, snacks, or the burrito twist!'] },
+      photobomb: { label: 'PHOTOBOMBED',     tag: 'BLOCKED',    col: C.bomber,  hype: -18, panic: 8,   sub: 'Pause briefly after his warning badge.', headlines: ['RUINED SHOT: Local clout-chaser completely photobombed the scene at the last second!', 'CAMERA HIJACKED: Sunglasses menace jumps into frame to steal the spotlight!'] },
+      stale:     { label: 'STALE CONTENT',   tag: 'RERUN',      col: '#7f7a72', hype: -15, panic: 6,   sub: 'Switch to a different trend next.', headlines: ['RERUN ALERT: Audience yawns loudly after seeing the exact same trend twice!', 'EDITORIAL TIP: Switch to a fresh plaza story to win back excitement!'] },
+      boring:    { label: 'BORING SHOT',     tag: 'DEAD AIR',   col: '#8a857b', hype: -12, panic: 5,   sub: 'Frame a speech bubble or featured character.', headlines: ['BREAKING: Local camera operator films just empty pavement for ten seconds!', 'LIVE UPDATE: Literally nothing is happening on the town square right now!'] },
+      festival:  { label: 'ALL-STAR FINALE', tag: 'LEGENDARY',  col: C.gold,    hype: 38,  panic: 0,   sub: 'Every hero shares the spotlight.', headlines: ['HALL OF FAME: Every hero from all sixteen chapters celebrates in harmony!', 'GRAND ENCORE: Sixteen wild stories unite into one unforgettable celebration!'] }
+    };
+
+    const PRESS_KIND = new Set(['wholesome','music','burrito','alien','pets','truckfix','handshake','pinata','festival','bust','vipslip','hero','umbrella']);
+    const PRESS_CHAOS = new Set(['drama','panic','sign','photobomb','stale','boring','tabloid','vip','debate']);
+    const WEATHER_CYCLE = ['sunny', 'sunset', 'rain', 'night'];
+
+    const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+    const lerp = (a, b, t) => a + (b - a) * t;
+    const rnd = (a, b) => Math.random() * (b - a) + a;
+    const rndi = (a, b) => Math.floor(rnd(a, b + 1));
+
+    // ---- Web Audio Synthesizer ----
+    const AudioSys = {
+      ctx: null, muted: false, volume: 0.85,
+      unlock() {
+        if (!this.ctx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (AC) this.ctx = new AC();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+      },
+      tone(freq, dur, type = 'sine', vol = 0.16, freqEnd = null) {
+        if (this.muted || !this.ctx || this.volume <= 0.01) return;
+        const now = this.ctx.currentTime;
+        const o = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        o.type = type;
+        o.frequency.setValueAtTime(freq, now);
+        if (freqEnd !== null) o.frequency.exponentialRampToValueAtTime(Math.max(40, freqEnd), now + dur);
+        g.gain.setValueAtTime(0.001, now);
+        g.gain.linearRampToValueAtTime(vol * this.volume, now + 0.012);
+        g.gain.exponentialRampToValueAtTime(0.0008, now + dur);
+        o.connect(g); g.connect(this.ctx.destination);
+        o.start(now); o.stop(now + dur + 0.02);
+      },
+      play(kind, pitch = 1) {
+        this.unlock();
+        if (this.muted || !this.ctx) return;
+        if (kind === 'click') this.tone(540 * pitch, 0.06, 'triangle', 0.12, 320 * pitch);
+        else if (kind === 'shutter') { this.tone(860, 0.04, 'square', 0.08, 200); setTimeout(() => this.tone(180, 0.05, 'triangle', 0.10, 90), 30); }
+        else if (kind === 'news') { [440, 554, 659, 880].forEach((f, i) => setTimeout(() => this.tone(f, 0.13, 'triangle', 0.11), i * 55)); }
+        else if (kind === 'cheer') { this.tone(523 * pitch, 0.14, 'sine', 0.10, 784 * pitch); }
+        else if (kind === 'oof') { this.tone(240, 0.18, 'sawtooth', 0.09, 110); }
+        else if (kind === 'actclear') { [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => this.tone(f * pitch, 0.22, 'triangle', 0.12), i * 75)); }
+        else if (kind === 'fail') { [330, 294, 247, 196].forEach((f, i) => setTimeout(() => this.tone(f, 0.22, 'sawtooth', 0.08), i * 110)); }
+        else if (kind === 'mum') {
+          // Procedural quirky "mum-mum-mum" vocal syllable!
+          const f = 195 * pitch;
+          this.tone(f, 0.078, 'triangle', 0.11, f * 1.14);
+          this.tone(f * 2.02, 0.06, 'sine', 0.045, f * 1.75);
+        }
+      }
+    };
+
+    // ---- Persistent Storage ----
+    const STORE_KEY = 'headline_hustle_v120';
+    function loadSave() {
+      try {
+        const d = JSON.parse(localStorage.getItem(STORE_KEY) || '{}');
+        if (typeof d.volume === 'number') S.settings.volume = clamp(d.volume, 0, 1);
+        if (typeof d.muted === 'boolean') S.settings.muted = d.muted;
+        if (typeof d.snapTips === 'boolean') S.settings.snapTips = d.snapTips;
+        if (typeof d.previewBadge === 'boolean') S.settings.previewBadge = d.previewBadge;
+        if (typeof d.screenShake === 'boolean') S.settings.screenShake = d.screenShake;
+        if (typeof d.highestUnlocked === 'number') S.settings.highestUnlocked = clamp(Math.floor(d.highestUnlocked), 1, STAGES.length);
+        if (typeof d.endlessHigh === 'number') S.settings.endlessHigh = Math.max(0, Math.floor(d.endlessHigh));
+        if (typeof d.bestStreak === 'number') S.settings.bestStreak = Math.max(0, Math.floor(d.bestStreak));
+        if (d.achievements && typeof d.achievements === 'object') S.achievements = d.achievements;
+      } catch {}
+      AudioSys.muted = S.settings.muted;
+      AudioSys.volume = S.settings.volume;
+      syncWebControls();
+    }
+    function persist() {
+      AudioSys.muted = S.settings.muted;
+      AudioSys.volume = S.settings.volume;
+      try {
+        localStorage.setItem(STORE_KEY, JSON.stringify({ ...S.settings, achievements: S.achievements }));
+      } catch {}
+      syncWebControls();
+    }
+
+    // ---- Game State ----
+    const canvas = document.getElementById('game');
+    const ctx = canvas.getContext('2d');
+    const snapBtn = document.getElementById('snapBtn');
+    const touchHint = document.getElementById('touchHint');
+    const btnMute = document.getElementById('btnMute');
+    const btnPause = document.getElementById('btnPause');
+
+    const S = {
+      state: 'title', t: 0, mx: W / 2, my: H / 2, vx: W / 2, vy: 490,
+      isTouchMode: ('ontouchstart' in window) || navigator.maxTouchPoints > 0,
+      stageIdx: 1, isEndless: false, hype: 38, hypeDisp: 38, panic: 0, panicDisp: 0,
+      crisisCalmed: false, timer: 72, lastTrend: null, idleTime: 0, tipActive: false,
+      streak: 0, weatherIdx: 0, weatherTimer: 0,
+      flash: 0, shake: 0, sx: 0, sy: 0, directorTimer: 1.5,
+      jumbotronCanvas: null, jumbotronHeadline: 'WAITING FOR SCOOP...', jumbotronColor: C.newsRed,
+      breaking: null, scrapbook: [], chapterPhotos: {}, scrapPage: 1, hoverSlot: -1, photosTaken: 0,
+      chStats: { bombs: 0, boring: 0 }, lastPetCount: 0,
+      peeps: [], specials: [], pets: [], mounds: [], bombers: [], peels: [],
+      particles: [], floaters: [], toasts: [], confetti: [], birds: [], rain: [], puddles: [], fireflies: [],
+      ufo: null, meteor: null, menuIdx: 0, settingsFrom: 'title', chaptersFrom: 'title', badgesFrom: 'title',
+      draggingVol: false,
+      achievements: {},
+      settings: { volume: 0.85, muted: false, snapTips: true, previewBadge: true, screenShake: true, highestUnlocked: 1, endlessHigh: 0, bestStreak: 0 }
+    };
+
+    const curStage = () => S.isEndless ? ENDLESS_STAGE : STAGES[S.stageIdx - 1];
+    const curWeather = () => S.isEndless ? WEATHER_CYCLE[S.weatherIdx % WEATHER_CYCLE.length] : (curStage().weather || 'sunny');
+
+    function syncWebControls() {
+      btnMute.textContent = S.settings.muted ? 'Muted' : 'Audio';
+      btnMute.classList.toggle('muted', S.settings.muted);
+      const showTouchSnap = S.isTouchMode && S.state === 'playing';
+      snapBtn.style.display = showTouchSnap ? 'block' : 'none';
+      touchHint.style.display = showTouchSnap ? 'block' : 'none';
+      canvas.classList.toggle('hide-cursor', S.state === 'playing' && !S.isTouchMode);
+    }
+
+    function resizeCanvas() {
+      const vw = window.innerWidth, vh = window.innerHeight;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const scale = Math.min(vw / W, vh / H);
+      const dw = Math.floor(W * scale), dh = Math.floor(H * scale);
+      canvas.style.width = dw + 'px';
+      canvas.style.height = dh + 'px';
+      canvas.width = Math.round(W * dpr);
+      canvas.height = Math.round(H * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.lineJoin = 'round';
+      ctx.lineCap = 'round';
+    }
+    window.addEventListener('resize', resizeCanvas);
+    resizeCanvas();
+
+    function clientToVirtual(cx, cy) {
+      const r = canvas.getBoundingClientRect();
+      return { x: ((cx - r.left) / r.width) * W, y: ((cy - r.top) / r.height) * H };
+    }
+
+    // ---- Drawing Primitives ----
+    function roundRectPath(c, x, y, w, h, r) {
+      const rr = Math.min(r, w / 2, h / 2);
+      c.beginPath();
+      c.moveTo(x + rr, y);
+      c.arcTo(x + w, y, x + w, y + h, rr);
+      c.arcTo(x + w, y + h, x, y + h, rr);
+      c.arcTo(x, y + h, x, y, rr);
+      c.arcTo(x, y, x + w, y, rr);
+      c.closePath();
+    }
+    function panel(c, x, y, w, h, r, fill, lw = 3, sh = 0) {
+      if (sh > 0) {
+        c.fillStyle = C.shadow; roundRectPath(c, x + sh * 0.4, y + sh, w, h, r); c.fill();
+      }
+      c.fillStyle = fill; roundRectPath(c, x, y, w, h, r); c.fill();
+      if (lw > 0) { c.lineWidth = lw; c.strokeStyle = C.ink; c.stroke(); }
+    }
+    function textOut(c, str, x, y, font, fill, align = 'center', stroke = null, lw = 3) {
+      c.font = font; c.textAlign = align; c.textBaseline = 'middle';
+      if (stroke) { c.lineWidth = lw; c.strokeStyle = stroke; c.strokeText(str, x, y); }
+      c.fillStyle = fill; c.fillText(str, x, y);
+    }
+    function wrapText(c, str, x, y, maxW, lh, align = 'left', col = C.ink, font = null) {
+      if (font) c.font = font;
+      c.fillStyle = col; c.textAlign = align; c.textBaseline = 'top';
+      const words = String(str).split(' ');
+      let line = '', yy = y;
+      for (let i = 0; i < words.length; i++) {
+        const test = line ? line + ' ' + words[i] : words[i];
+        if (c.measureText(test).width > maxW && line) {
+          c.fillText(line, x, yy); line = words[i]; yy += lh;
+        } else line = test;
+      }
+      if (line) c.fillText(line, x, yy);
+      return yy + lh;
+    }
+    function drawHeart(c, x, y, r, col) {
+      c.save(); c.translate(x, y); c.fillStyle = col;
+      c.beginPath();
+      c.moveTo(0, r * 0.75);
+      c.bezierCurveTo(-r * 1.15, r * 0.05, -r * 1.1, -r * 0.9, 0, -r * 0.25);
+      c.bezierCurveTo(r * 1.1, -r * 0.9, r * 1.15, r * 0.05, 0, r * 0.75);
+      c.fill(); c.lineWidth = 2; c.strokeStyle = C.ink; c.stroke(); c.restore();
+    }
+
+    function unlockAch(id) {
+      if (S.achievements[id]) return;
+      const meta = ACHIEVEMENTS.find(a => a.id === id);
+      if (!meta) return;
+      S.achievements[id] = true;
+      persist();
+      S.toasts.push({ title: meta.title, col: meta.col, age: 0, dur: 4.0 });
+      AudioSys.play('actclear', 1.24);
+    }
+    const achCount = () => ACHIEVEMENTS.filter(a => S.achievements[a.id]).length;
+
+    function editorialNote(tid, sIdx) {
+      if (tid === 'burrito' || tid === 'pinata') return 'FACT-CHECK: Verifying the facts defused mass panic in one broadcast.';
+      if (tid === 'alien') return 'PERSPECTIVE: Curiosity turned a scary headline into a new neighbor.';
+      if (tid === 'tabloid') return 'FACT-CHECK: Calm reporting outlasts loud rumors and noise.';
+      if (tid === 'handshake') return 'EMPATHY: Common ground doesn\'t shout, yet it unites the town.';
+      if (tid === 'wholesome' || tid === 'music' || tid === 'pets' || tid === 'truckfix' || tid === 'umbrella') return 'ECHO CHAMBER: Amplifying kindness inspires copycat good deeds.';
+      if (tid === 'drama' || tid === 'panic' || tid === 'sign') return 'ECHO CHAMBER: Fear and gossip spread fast — notice what the lens rewards.';
+      if (tid === 'photobomb') return 'MEDIA LITERACY: Clout-chasers steal the frame when given airtime.';
+      if (sIdx === 5 || sIdx === 12 || sIdx === 15) return 'FACT-CHECK: In a crisis, pause and verify before spreading alarm.';
+      return 'HEADLINE LESSON: What we choose to amplify becomes the town\'s culture.';
+    }
+
+    function pressRating() {
+      let kind = 0, chaos = 0;
+      for (const it of S.scrapbook) {
+        if (PRESS_KIND.has(it.tid)) kind++;
+        else if (PRESS_CHAOS.has(it.tid)) chaos++;
+      }
+      if (kind + chaos === 0) return { kind: 0, chaos: 0, pct: 50, label: 'Neutral Observer', col: C.blockie };
+      const pct = Math.round((kind / (kind + chaos)) * 100);
+      if (pct >= 75) return { kind, chaos, pct, label: 'Beacon of Kindness', col: C.mint };
+      if (pct >= 55) return { kind, chaos, pct, label: 'Truth-First Journalist', col: C.teal };
+      if (pct >= 40) return { kind, chaos, pct, label: 'Balanced Reporter', col: C.gold };
+      return { kind, chaos, pct, label: 'Chaos Magnet', col: C.newsRed };
+    }
+
+    // ---- World Factories ----
+    function initDecor() {
+      S.birds = Array.from({ length: 7 }, (_, i) => ({
+        x: rnd(120, W - 120), y: rnd(340, 620), vx: rnd(22, 44) * (i % 2 ? -1 : 1),
+        ph: rnd(0, 6.28), butterfly: i < 4, col: [C.newsYellow, C.pink, C.teal, C.blockie][i % 4]
+      }));
+      S.confetti = Array.from({ length: 48 }, () => ({
+        x: rnd(0, W), y: rnd(0, H), vx: rnd(-24, 24), vy: rnd(36, 80), rot: rnd(0, 6.28),
+        col: [C.newsRed, C.newsYellow, C.mint, C.blockie, C.pink][rndi(0, 4)]
+      }));
+      S.rain = Array.from({ length: 72 }, () => ({ x: rnd(0, W + 180), y: rnd(0, H), spd: rnd(430, 600), len: rnd(14, 24) }));
+      S.puddles = [{ x: 280, y: 472, r: 24, ph: 0 }, { x: 490, y: 602, r: 28, ph: 1.4 }, { x: 820, y: 456, r: 22, ph: 2.7 }, { x: 945, y: 590, r: 26, ph: 4.1 }];
+      S.fireflies = Array.from({ length: 24 }, () => ({ x: rnd(90, W - 90), y: rnd(190, 640), vx: rnd(-16, 16), vy: rnd(-10, 10), ph: rnd(0, 6.28), r: rnd(2.4, 3.9) }));
+    }
+
+    const PAL = [C.violet, C.newsRed, C.gold, C.mint, C.pink, C.orange];
+    function makePeep(tribe, x, y) {
+      return {
+        tribe, x, y, tx: x, ty: y, speed: rnd(54, 78), facing: Math.random() < 0.5 ? 1 : -1,
+        bob: rnd(0, 6.28), blinkT: rnd(1.8, 4.8), blink: 0, mood: 'idle', moodT: 0,
+        hatCol: PAL[rndi(0, 5)], umbCol: PAL[rndi(0, 5)], wait: rnd(0.4, 1.8), expr: 'happy', congaPrev: null
+      };
+    }
+    function pickTarget(p) {
+      const st = curStage();
+      const xMax = (st.hasBank || st.hasNewsVan) ? PLAZA.x2 - 200 : PLAZA.x2 - 36;
+      p.tx = rnd(PLAZA.x1 + 36, xMax); p.ty = rnd(PLAZA.y1 + 28, PLAZA.y2 - 24);
+    }
+
+    function seedMoments() {
+      const st = curStage();
+      const pool = S.peeps.filter(p => p.mood === 'idle' || (st.mode === 'panic' && p.mood === 'panic'));
+      const take = () => pool.length ? pool.splice(rndi(0, pool.length - 1), 1)[0] : null;
+      if (st.mode === 'panic' && !S.crisisCalmed) {
+        if (S.peeps.filter(p => p.mood === 'wholesome').length < 3) {
+          const r = pool.find(p => p.tribe === 'roundie'), b = pool.find(p => p.tribe === 'blockie');
+          if (r && b) {
+            r.mood = b.mood = 'wholesome'; r.moodT = b.moodT = 16; r.expr = b.expr = 'love';
+            const mx = rnd(300, 960), my = rnd(405, 610);
+            r.tx = mx - 32; r.ty = my; b.tx = mx + 32; b.ty = my;
+          }
+        }
+        const m = take(); if (m) { m.mood = 'music'; m.moodT = 16; m.expr = 'happy'; }
+        if (st.hasUFO) { const f = take(); if (f) { f.mood = 'tinfoil'; f.moodT = 16; f.expr = 'gasp'; } }
+        const sg = take(); if (sg) { sg.mood = 'sign'; sg.moodT = 14; sg.expr = 'gasp'; }
+        return;
+      }
+      if (S.peeps.filter(p => p.mood === 'hat').length < 2) { const a = take(); if (a) { a.mood = 'hat'; a.moodT = 16; } }
+      if (S.peeps.filter(p => p.mood === 'conga').length < 2) {
+        const l = take(), f = take();
+        if (l) { l.mood = 'conga'; l.moodT = 18; l.congaPrev = null; }
+        if (f && l) { f.mood = 'conga'; f.moodT = 18; f.congaPrev = l; }
+      }
+      if (S.peeps.filter(p => p.mood === 'drama').length < 2) {
+        const c1 = take(), c2 = take();
+        if (c1 && c2) { c1.mood = c2.mood = 'drama'; c1.moodT = c2.moodT = 15; c1.expr = 'mad'; c2.expr = 'gasp'; }
+      }
+      if (S.peeps.filter(p => p.mood === 'wholesome').length < 2) {
+        const h1 = take(), h2 = take();
+        if (h1 && h2) { h1.mood = h2.mood = 'wholesome'; h1.moodT = h2.moodT = 16; h1.expr = h2.expr = 'love'; }
+      }
+      if (st.hasHeroes) { const h = take(); if (h) { h.mood = 'hero'; h.moodT = 15; } const t = take(); if (t) { t.mood = 'capetrip'; t.moodT = 14; } }
+      if (st.hasTruck) { const j = take(); if (j) { j.mood = 'juggle'; j.moodT = 16; } }
+      if (st.isEndless) { const f = take(); if (f) { f.mood = 'tinfoil'; f.moodT = 15; } const m = take(); if (m) { m.mood = 'music'; m.moodT = 15; } }
+    }
+
+    function spawnSpecials(st) {
+      S.specials = []; S.pets = []; S.mounds = []; S.peels = []; S.ufo = null; S.meteor = null;
+      if (st.hasBank) {
+        S.peels = [{ x: 520, y: 510 }, { x: 760, y: 585 }];
+        S.specials.push(
+          { role: 'bandit', x: 920, y: 470, tx: 520, ty: 505, facing: -1, sub: 'sneak', timer: 4 },
+          { role: 'sheriff', x: 240, y: 515, tx: 760, ty: 585, facing: 1, sub: 'chase', timer: 4 }
+        );
+      }
+      if (st.hasPodium || st.hasDoubleCrisis || st.isEndless) {
+        S.specials.push({ role: 'president', x: 230, y: 398, tx: 230, ty: 398, facing: 1, sub: st.isEndless ? 'burrito' : 'panic', timer: 4.5 });
+      }
+      if (st.saucerShadow) S.ufo = { x: -120, y: 260, shadowOnly: true };
+      if (st.hasUFO || st.hasDoubleCrisis) {
+        S.ufo = { x: 640, y: 335, shadowOnly: false };
+        S.specials.push({ role: 'alien', x: 640, y: 490, tx: 640, ty: 490, facing: 1, sub: 'wave', timer: 4 });
+      }
+      if (st.hasDoubleCrisis) S.meteor = { x: 1040, y: 210, isPinata: false };
+      if (st.hasPets) {
+        for (let i = 0; i < 9; i++) S.pets.push({ kind: i % 2 ? 'cat' : 'puppy', x: rnd(190, 1060), y: rnd(395, 615), tx: rnd(190, 1060), ty: rnd(395, 615), bob: rnd(0, 6.28), facing: 1, t: rnd(1.5, 3.5) });
+      }
+      if (st.hasVIP) S.specials.push({ role: 'vip', x: 640, y: 500, tx: 420, ty: 510, facing: 1, sub: 'pose', timer: 3.5 });
+      if (st.hasTruck) S.specials.push({ role: 'mechanic', x: 640, y: 525, tx: 640, ty: 525, facing: 1, sub: 'fix', timer: 4 });
+      if (st.hasMoles) {
+        [[260,440],[520,410],[780,460],[400,600],[920,585]].forEach(([x, y], i) => S.mounds.push({ x, y, up: i % 2 === 0, t: rnd(1.8, 3.5) }));
+      }
+      if (st.hasDebate) {
+        S.specials.push({ role: 'mayorR', x: 440, y: 470, tx: 440, ty: 470, facing: 1, sub: 'argue', timer: 4 });
+        S.specials.push({ role: 'mayorB', x: 840, y: 470, tx: 840, ty: 470, facing: -1, sub: 'argue', timer: 4 });
+      }
+      if (st.isFestival || st.isFinale) {
+        S.specials.push(
+          { role: 'sheriff', x: 240, y: 470, tx: 240, ty: 470, facing: 1, sub: 'party', timer: 99 },
+          { role: 'alien', x: 640, y: 520, tx: 640, ty: 520, facing: 1, sub: 'wave', timer: 99 },
+          { role: 'president', x: 960, y: 475, tx: 960, ty: 475, facing: -1, sub: 'burrito', timer: 99 }
+        );
+      }
+    }
+
+    function loadStage(idx, resetAll, showIntro) {
+      S.isEndless = false; S.stageIdx = idx;
+      const st = STAGES[idx - 1];
+      S.hype = S.hypeDisp = st.startHype;
+      S.panic = S.panicDisp = st.mode === 'panic' ? 100 : 0;
+      S.crisisCalmed = false; S.timer = st.timer; S.streak = 0; S.lastTrend = null;
+      S.idleTime = 0; S.tipActive = false; S.breaking = null; S.chStats = { bombs: 0, boring: 0 };
+      if (resetAll) { S.scrapbook = []; S.chapterPhotos = {}; S.scrapPage = 1; S.photosTaken = 0; S.jumbotronCanvas = null; }
+      S.jumbotronHeadline = st.hasBank ? 'CANDY-BANK VAULT OPEN!' : (st.hasUFO ? 'UFO OVER THE PLAZA!' : 'WAITING FOR SCOOP...');
+      S.jumbotronColor = st.accent;
+      S.peeps = Array.from({ length: st.folx }, (_, i) => {
+        const p = makePeep(i % 2 ? 'roundie' : 'blockie', rnd(120, st.hasBank || st.hasNewsVan ? 990 : 1140), rnd(375, 640));
+        if (st.mode === 'panic') { p.mood = 'panic'; p.expr = 'panic'; p.speed = rnd(105, 138); }
+        pickTarget(p); return p;
+      });
+      S.bombers = Array.from({ length: st.bombers }, () => ({ x: rnd(140, 1140), y: rnd(385, 620), state: 'prowl', t: rnd(1.5, 2.8), tx: W / 2, ty: 500, spd: 95 + idx * 3 }));
+      spawnSpecials(st); seedMoments();
+      S.state = showIntro ? 'stageintro' : 'playing';
+      syncWebControls();
+    }
+
+    function loadEndless(showIntro) {
+      S.isEndless = true; S.stageIdx = 1;
+      const st = ENDLESS_STAGE;
+      S.hype = S.hypeDisp = st.startHype; S.panic = S.panicDisp = 0;
+      S.crisisCalmed = false; S.timer = 9999; S.streak = 0; S.weatherIdx = 0; S.weatherTimer = 0;
+      S.lastTrend = null; S.idleTime = 0; S.tipActive = false; S.breaking = null; S.chStats = { bombs: 0, boring: 0 };
+      S.jumbotronHeadline = 'ENDLESS PLAZA — ALL EVENTS LIVE!'; S.jumbotronColor = C.gold;
+      S.peeps = Array.from({ length: st.folx }, (_, i) => {
+        const p = makePeep(i % 2 ? 'roundie' : 'blockie', rnd(120, 990), rnd(375, 640));
+        pickTarget(p); return p;
+      });
+      S.bombers = Array.from({ length: st.bombers }, () => ({ x: rnd(140, 990), y: rnd(385, 620), state: 'prowl', t: rnd(1.5, 2.8), tx: W / 2, ty: 500, spd: 112 }));
+      spawnSpecials(st); seedMoments();
+      S.state = showIntro ? 'stageintro' : 'playing';
+      syncWebControls();
+    }
+
+    // ---- Viewfinder Evaluation ----
+    function evalVF(vx, vy) {
+      const x1 = vx - VF_W / 2, y1 = vy - VF_H / 2, x2 = vx + VF_W / 2, y2 = vy + VF_H / 2;
+      const st = curStage();
+      S.lastPetCount = S.pets.filter(p => p.x >= x1 && p.x <= x2 && p.y >= y1 && p.y <= y2).length;
+      if (S.bombers.some(b => b.state !== 'prowl' && b.x >= x1 && b.x <= x2 && b.y >= y1 && b.y <= y2)) return 'photobomb';
+      if (st.hasMoles && S.mounds.some(m => m.up && m.x >= x1 && m.x <= x2 && m.y >= y1 && m.y <= y2)) return 'mole';
+      if (st.hasNewsVan && 1110 >= x1 && 1110 <= x2 && 458 >= y1 && 458 <= y2) return 'tabloid';
+      let sawB = false, sawSh = false, sawBu = false, sawAl = false, sawV = false, sawS = false, sawM = false, sawMR = false, sawMB = false, sawT = false;
+      for (const sp of S.specials) {
+        if (sp.x >= x1 && sp.x <= x2 && sp.y >= y1 && sp.y <= y2) {
+          if (sp.role === 'bandit') { sawB = true; if (sp.sub === 'trip') sawT = true; }
+          if (sp.role === 'sheriff') sawSh = true;
+          if (sp.role === 'president' && sp.sub === 'burrito') sawBu = true;
+          if (sp.role === 'alien') sawAl = true;
+          if (sp.role === 'vip') { sawV = true; if (sp.sub === 'slip') sawS = true; }
+          if (sp.role === 'mechanic') sawM = true;
+          if (sp.role === 'mayorR') sawMR = true;
+          if (sp.role === 'mayorB') sawMB = true;
+        }
+      }
+      if (st.hasDoubleCrisis && sawAl) return 'pinata';
+      if (sawBu && (st.hasPodium || st.hasDoubleCrisis || st.isEndless)) return 'burrito';
+      if (sawAl) return 'alien';
+      if (sawB && sawSh && st.hasBank) return 'bust';
+      if (sawT && st.hasBank) return 'trip';
+      if (sawB && st.hasBank) return 'bandit';
+      if (sawS) return 'vipslip';
+      if (sawV) return 'vip';
+      if (sawM) return 'truckfix';
+      if (sawMR && sawMB) return 'handshake';
+      if (sawMR || sawMB) return 'debate';
+      if (S.lastPetCount >= 1) return 'pets';
+      if (st.isFestival || st.isFinale) return 'festival';
+
+      const scores = {};
+      for (const p of S.peeps) {
+        if (p.x >= x1 && p.x <= x2 && p.y >= y1 && p.y <= y2 && p.mood !== 'idle') {
+          scores[p.mood] = (scores[p.mood] || 0) + 1;
+        }
+      }
+      if (st.mode === 'panic') {
+        for (const k of ['wholesome', 'music', 'tinfoil', 'sign', 'panic']) if (scores[k]) return k;
+      }
+      let best = 'boring', bv = 0;
+      for (const k of ['hat', 'conga', 'drama', 'wholesome', 'music', 'tinfoil', 'hero', 'capetrip', 'juggle']) {
+        if ((scores[k] || 0) > bv) { bv = scores[k]; best = k; }
+      }
+      if (best === 'boring' && curWeather() === 'rain' && S.peeps.some(p => p.x >= x1 && p.x <= x2 && p.y >= y1 && p.y <= y2)) return 'umbrella';
+      return best;
+    }
+
+    function captureSnapshot(vx, vy) {
+      const oc = document.createElement('canvas');
+      oc.width = 240; oc.height = 160;
+      const ox = oc.getContext('2d');
+      ox.save();
+      ox.scale(240 / VF_W, 160 / VF_H);
+      ox.translate(-(vx - VF_W / 2), -(vy - VF_H / 2));
+      drawPlaza(ox, false); drawEntities(ox);
+      ox.restore();
+      return oc;
+    }
+
+    function takePhoto() {
+      const st = curStage();
+      let kind = evalVF(S.vx, S.vy);
+      if (kind !== 'boring' && kind !== 'photobomb' && kind !== 'festival' && kind === S.lastTrend) kind = 'stale';
+      S.idleTime = 0; S.tipActive = false;
+      const tr = TRENDS[kind];
+      const headline = tr.headlines[rndi(0, tr.headlines.length - 1)];
+      const snap = captureSnapshot(S.vx, S.vy);
+      S.jumbotronCanvas = snap; S.jumbotronHeadline = headline; S.jumbotronColor = tr.col;
+      S.photosTaken++;
+      if (kind === 'photobomb') S.chStats.bombs++;
+      if (kind === 'boring') S.chStats.boring++;
+
+      unlockAch('first_scoop');
+      if (['bandit', 'trip', 'bust', 'mole'].includes(kind)) unlockAch('candy_scoop');
+      if (['alien', 'tinfoil', 'pinata'].includes(kind)) unlockAch('close_encounter');
+      if (S.lastPetCount >= 3) unlockAch('pulitzer_paws');
+
+      let delta = st.mode === 'panic' ? tr.panic : tr.hype;
+      const isGood = st.mode === 'panic' ? delta < 0 : delta > 0;
+      const clean = isGood && !['boring', 'stale', 'photobomb'].includes(kind);
+      let streakLost = false;
+      if (clean) {
+        S.streak++;
+        if (S.streak > S.settings.bestStreak) { S.settings.bestStreak = S.streak; persist(); }
+        if (st.mode !== 'panic' && delta > 0) {
+          const mult = S.streak >= 6 ? 2.0 : (S.streak >= 3 ? 1.5 : 1.0);
+          delta = Math.round(delta * mult);
+        }
+      } else {
+        if (S.streak >= 3) streakLost = true;
+        S.streak = 0;
+      }
+
+      if (st.mode === 'panic') {
+        S.panic = clamp(S.panic + delta, 0, 100);
+        if (S.panic <= 0 && !S.crisisCalmed) {
+          S.crisisCalmed = true;
+          if (st.hasPodium) unlockAch('fact_checker');
+          if (S.meteor) S.meteor.isPinata = true;
+          AudioSys.play('actclear', 1.05);
+          S.peeps.forEach(p => { p.mood = 'wholesome'; p.expr = 'love'; });
+        }
+      } else {
+        const cap = st.isEndless ? Math.max(9999, S.hype + 120) : Math.max(st.goal + 40, 200);
+        S.hype = clamp(S.hype + delta, 0, cap);
+        if (st.isEndless) {
+          if (S.hype > S.settings.endlessHigh) { S.settings.endlessHigh = Math.round(S.hype); persist(); }
+          if (S.hype >= 500) unlockAch('press_legend');
+        }
+      }
+
+      S.flash = 1;
+      if (S.settings.screenShake) S.shake = isGood ? 8 : 6;
+      AudioSys.play('shutter');
+      if (isGood) {
+        AudioSys.play('news');
+        S.lastTrend = kind;
+        // Mild crowd contagion
+        let n = 0;
+        for (const p of S.peeps) {
+          if (n < 4 && (kind === 'hat' || kind === 'conga' || kind === 'wholesome' || kind === 'drama')) {
+            p.mood = kind; p.moodT = 14; p.expr = kind === 'wholesome' ? 'love' : (kind === 'drama' ? 'gasp' : 'happy'); n++;
+          }
+        }
+      } else AudioSys.play('oof');
+
+      const entry = { snap, headline, label: tr.label, tag: tr.tag, tid: kind, col: tr.col, delta };
+      S.scrapbook.push(entry);
+      if (!S.chapterPhotos[S.stageIdx] || isGood) S.chapterPhotos[S.stageIdx] = entry;
+
+      if (streakLost) S.floaters.push({ x: clamp(S.vx, 120, W - 120), y: clamp(S.vy - 115, 98, H - 90), txt: 'STREAK LOST', col: C.orange, life: 1.4, max: 1.4 });
+      const fTxt = st.mode === 'panic' ? (delta < 0 ? delta + ' PANIC' : '+' + delta + ' PANIC') : (delta >= 0 ? '+' + delta + ' HYPE' : tr.label + ' ' + delta);
+      S.floaters.push({ x: clamp(S.vx, 120, W - 120), y: clamp(S.vy - 92, 118, H - 64), txt: fTxt, col: isGood ? C.mint : C.newsRed, life: 1.35, max: 1.35 });
+
+      const dur = clamp(headline.length * 0.030, 1.85, 2.55);
+      S.breaking = {
+        snap, headline, label: tr.label, tag: tr.tag, col: tr.col, sub: tr.sub,
+        note: editorialNote(kind, S.stageIdx), delta, isPanic: st.mode === 'panic',
+        elapsed: 0, dur, shown: 1, speaking: true, mumT: 0.04, mouth: 0,
+        urgent: !isGood || kind === 'bandit' || st.mode === 'panic', streak: S.streak
+      };
+      S.state = 'breaking';
+      syncWebControls();
+    }
+
+    // ---- Rendering: Plaza & Weather ----
+    function drawPlaza(c, includeJumbo) {
+      const st = curStage(), w = curWeather();
+      const bg = w === 'night' ? '#2c3357' : (w === 'sunset' ? '#f9d5a7' : (w === 'rain' ? '#d1dde8' : (st.hasUFO ? C.paperUfo : (st.mode === 'panic' && !S.crisisCalmed ? C.paperAlert : C.paper))));
+      c.fillStyle = bg; c.fillRect(0, 0, W, H);
+
+      if (w === 'night') {
+        for (let i = 1; i <= 32; i++) {
+          const sx = ((i * 197 + 43) % (W - 40)) + 20, sy = ((i * 89 + 17) % 210) + 12;
+          c.fillStyle = `rgba(255,245,199,${0.45 + 0.55 * Math.sin(S.t * 2 + i)})`;
+          c.beginPath(); c.arc(sx, sy, i % 3 === 0 ? 2.4 : 1.5, 0, Math.PI * 2); c.fill();
+        }
+      } else if (w === 'sunset') {
+        c.fillStyle = 'rgba(255,199,102,0.22)'; c.beginPath(); c.arc(180, 130, 145, 0, Math.PI * 2); c.fill();
+        c.fillStyle = 'rgba(255,230,158,0.28)'; c.beginPath(); c.arc(180, 130, 86, 0, Math.PI * 2); c.fill();
+      }
+
+      const tile = w === 'night' ? '#707899' : (w === 'sunset' ? '#f7deba' : (w === 'rain' ? '#ccd6de' : C.plazaTile));
+      const tAlt = w === 'night' ? '#636b8c' : (w === 'sunset' ? '#edcca3' : (w === 'rain' ? '#bdc9d4' : C.plazaAlt));
+      panel(c, PLAZA.x1 - 22, PLAZA.y1 - 22, PLAZA.x2 - PLAZA.x1 + 44, PLAZA.y2 - PLAZA.y1 + 44, 24, tile, 3.5);
+      for (let gy = PLAZA.y1 - 10; gy < PLAZA.y2 - 20; gy += 66) {
+        for (let gx = PLAZA.x1 - 10; gx < PLAZA.x2 - 20; gx += 108) {
+          if ((Math.floor(gx / 108) + Math.floor(gy / 66)) % 2 === 0) {
+            c.fillStyle = tAlt; roundRectPath(c, gx + 4, gy + 4, 100, 58, 8); c.fill();
+          }
+        }
+      }
+
+      if (w === 'rain') {
+        for (const pd of S.puddles) {
+          c.fillStyle = 'rgba(122,184,224,0.40)';
+          c.beginPath(); c.ellipse(pd.x, pd.y, pd.r, pd.r * 0.42, 0, 0, Math.PI * 2); c.fill();
+          const rip = (S.t * 22 + pd.ph * 12) % pd.r;
+          c.strokeStyle = `rgba(255,255,255,${0.55 * (1 - rip / pd.r)})`; c.lineWidth = 1.6;
+          c.beginPath(); c.ellipse(pd.x, pd.y, rip, rip * 0.42, 0, 0, Math.PI * 2); c.stroke();
+        }
+      }
+
+      // Benches
+      for (const bx of [136, (st.hasBank || st.hasNewsVan) ? 904 : 1064]) {
+        c.fillStyle = C.shadow; c.beginPath(); c.ellipse(bx + 40 + (w === 'sunset' ? 22 : 0), 520, w === 'sunset' ? 62 : 44, 10, 0, 0, Math.PI * 2); c.fill();
+        panel(c, bx, 476, 80, 15, 5, C.wood, 2.5);
+        panel(c, bx - 4, 493, 88, 13, 5, C.woodSh, 2.5);
+      }
+
+      // Lampposts (warm glow at Night!)
+      for (const lx of [332, 948]) {
+        c.strokeStyle = C.ink; c.lineWidth = 4.5; c.beginPath(); c.moveTo(lx, 342); c.lineTo(lx, 250); c.stroke();
+        const hr = w === 'night' ? 64 : 24;
+        c.fillStyle = w === 'night' ? 'rgba(252,214,36,0.28)' : 'rgba(252,214,36,0.22)';
+        c.beginPath(); c.arc(lx, 244, hr, 0, Math.PI * 2); c.fill();
+        if (w === 'night') { c.fillStyle = 'rgba(255,230,118,0.14)'; c.beginPath(); c.arc(lx, 244, 114, 0, Math.PI * 2); c.fill(); }
+        panel(c, lx - 10, 232, 20, 22, 6, C.newsYellow, 2.4);
+      }
+
+      // Fountain (skip on Ice-Cream Truck chapter)
+      if (!st.hasTruck) {
+        const fx = W / 2, fy = 504;
+        c.fillStyle = C.shadow; c.beginPath(); c.ellipse(fx, fy + 16, 74, 28, 0, 0, Math.PI * 2); c.fill();
+        c.fillStyle = C.stone; c.strokeStyle = C.ink; c.lineWidth = 3;
+        c.beginPath(); c.ellipse(fx, fy + 6, 70, 26, 0, 0, Math.PI * 2); c.fill(); c.stroke();
+        c.fillStyle = '#57c7f0'; c.beginPath(); c.ellipse(fx, fy, 56, 19, 0, 0, Math.PI * 2); c.fill();
+        const rp = (S.t * 28) % 34; c.strokeStyle = 'rgba(255,255,255,0.55)'; c.lineWidth = 2;
+        c.beginPath(); c.ellipse(fx, fy, 12 + rp, 4 + rp * 0.34, 0, 0, Math.PI * 2); c.stroke();
+        panel(c, fx - 9, fy - 24, 18, 26, 4, C.stoneSh, 2.4);
+        c.strokeStyle = '#b8f0ff'; c.lineWidth = 3;
+        for (const sd of [-1, 1]) {
+          c.beginPath(); c.moveTo(fx, fy - 26); c.quadraticCurveTo(fx + sd * 18, fy - 42, fx + sd * 32, fy - 6); c.stroke();
+        }
+      }
+
+      // Trees
+      for (const tx of [66, 1214]) {
+        const sway = Math.sin(S.t * 1.9 + tx * 0.02) * 5;
+        c.fillStyle = C.shadow; c.beginPath(); c.ellipse(tx, 398, 42, 12, 0, 0, Math.PI * 2); c.fill();
+        panel(c, tx - 10, 326, 20, 74, 4, C.woodSh, 3);
+        c.fillStyle = C.leaf; c.strokeStyle = C.ink; c.lineWidth = 3;
+        c.beginPath(); c.arc(tx + sway, 294, 40, 0, Math.PI * 2); c.fill(); c.stroke();
+      }
+
+      // UFO
+      if (S.ufo) {
+        if (S.ufo.shadowOnly) { c.fillStyle = 'rgba(29,27,24,0.16)'; c.beginPath(); c.ellipse(S.ufo.x, 510, 110, 42, 0, 0, Math.PI * 2); c.fill(); }
+        else {
+          c.fillStyle = `rgba(77,245,143,${0.18 + 0.08 * Math.sin(S.t * 7)})`;
+          c.beginPath(); c.moveTo(S.ufo.x - 42, S.ufo.y); c.lineTo(S.ufo.x + 42, S.ufo.y); c.lineTo(S.ufo.x + 118, 550); c.lineTo(S.ufo.x - 118, 550); c.closePath(); c.fill();
+          c.fillStyle = C.silver; c.strokeStyle = C.ink; c.lineWidth = 3;
+          c.beginPath(); c.ellipse(S.ufo.x, S.ufo.y, 76, 22, 0, 0, Math.PI * 2); c.fill(); c.stroke();
+          c.fillStyle = C.teal; c.beginPath(); c.arc(S.ufo.x, S.ufo.y - 4, 34, Math.PI, Math.PI * 2); c.fill(); c.stroke();
+        }
+      }
+
+      // Props: Bank, Podium, Truck, NewsVan, Moles, Meteor
+      if (st.hasBank) {
+        for (const bp of S.peels) { c.fillStyle = C.newsYellow; c.beginPath(); c.arc(bp.x, bp.y, 12, 0.2, Math.PI - 0.2); c.fill(); c.strokeStyle = C.ink; c.lineWidth = 2; c.stroke(); }
+        panel(c, 1034, 344, 178, 224, 12, C.bankWall, 4, 7);
+        panel(c, 1024, 322, 198, 48, 10, C.bankRoof, 4, 4);
+        textOut(c, 'CANDY BANK', 1123, 346, `900 15px ${FONT_UI}`, C.newsYellow, 'center', C.ink, 3);
+        panel(c, 1070, 458, 106, 108, 16, C.stone, 3.5);
+      }
+      if (st.hasPodium || st.hasDoubleCrisis) {
+        panel(c, 168, 392, 124, 90, 10, C.wood, 3.5, 5);
+        panel(c, 180, 412, 100, 44, 8, C.presSuit, 2.5);
+        textOut(c, 'PRESS', 230, 434, `800 15px ${FONT_UI}`, C.newsYellow, 'center', C.ink, 2.5);
+      }
+      if (st.hasTruck) {
+        panel(c, 520, 410, 240, 110, 14, '#fef0f5', 4, 6);
+        panel(c, 520, 466, 240, 54, 10, C.pink, 3);
+        textOut(c, 'ICE CREAM', 640, 494, `900 18px ${FONT_UI}`, '#fff', 'center', C.ink, 3);
+      }
+      if (st.hasNewsVan) {
+        panel(c, 1030, 390, 172, 122, 14, C.newsRed, 4, 6);
+        textOut(c, 'TABLOID TV', 1116, 448, `900 15px ${FONT_UI}`, C.newsYellow, 'center', C.ink, 3);
+      }
+      if (st.hasMoles) {
+        for (const m of S.mounds) {
+          c.fillStyle = C.dirt; c.strokeStyle = C.ink; c.lineWidth = 3;
+          c.beginPath(); c.ellipse(m.x, m.y, 32, 14, 0, 0, Math.PI * 2); c.fill(); c.stroke();
+          if (m.up) { panel(c, m.x - 16, m.y - 36, 32, 30, 12, '#333', 2.5); textOut(c, '$', m.x, m.y - 21, `900 16px ${FONT_UI}`, C.newsYellow); }
+        }
+      }
+      if (S.meteor) {
+        c.fillStyle = S.meteor.isPinata ? C.pink : '#7a685b'; c.strokeStyle = C.ink; c.lineWidth = 3.5;
+        c.beginPath(); c.arc(S.meteor.x, S.meteor.y, 46, 0, Math.PI * 2); c.fill(); c.stroke();
+        textOut(c, S.meteor.isPinata ? 'PINATA!' : 'METEOR?', S.meteor.x, S.meteor.y, `900 14px ${FONT_UI}`, C.newsYellow, 'center', C.ink, 2.5);
+      }
+
+      // Giant Jumbotron
+      if (includeJumbo) {
+        const jw = 460, jh = 200, jx = W / 2 - jw / 2, jy = 86;
+        panel(c, jx + 34, jy + jh - 14, 48, 56, 6, C.stone, 3.5, 5);
+        panel(c, jx + jw - 82, jy + jh - 14, 48, 56, 6, C.stoneSh, 3.5, 5);
+        panel(c, jx, jy, jw, jh, 20, C.bezel, 4, 7);
+        const sx = jx + 42, sy = jy + 18, sw = jw - 84, sh = jh - 62;
+        panel(c, sx, sy, sw, sh, 10, C.screenBg, 3);
+        if (S.jumbotronCanvas) c.drawImage(S.jumbotronCanvas, sx + 4, sy + 4, sw - 8, sh - 8);
+        else textOut(c, 'POINT CAMERA & SNAP!', sx + sw / 2, sy + sh / 2, `800 18px ${FONT_UI}`, C.newsYellow, 'center', C.ink, 3);
+        panel(c, sx + 10, sy + 8, 66, 22, 6, C.newsRed, 2);
+        if (Math.floor(S.t * 2.5) % 2 === 0) { c.fillStyle = C.newsYellow; c.beginPath(); c.arc(sx + 22, sy + 19, 4.5, 0, Math.PI * 2); c.fill(); }
+        textOut(c, 'LIVE', sx + 48, sy + 19, `900 12px ${FONT_UI}`, '#fff');
+        panel(c, sx, sy + sh + 4, sw, 30, 6, S.jumbotronColor, 2.5);
+        const shortH = S.jumbotronHeadline.length > 44 ? S.jumbotronHeadline.slice(0, 42) + '…' : S.jumbotronHeadline;
+        textOut(c, shortH, sx + sw / 2, sy + sh + 19, `800 12px ${FONT_UI}`, '#fff', 'center', C.ink, 2);
+      }
+    }
+
+    function drawPeep(c, p) {
+      const hop = Math.abs(Math.sin(p.bob)) * 4.5;
+      c.fillStyle = C.shadow; c.beginPath(); c.ellipse(p.x, p.y + 22, 20, 7, 0, 0, Math.PI * 2); c.fill();
+      c.save(); c.translate(p.x, p.y - hop);
+      c.lineWidth = 3; c.strokeStyle = C.ink;
+      const bodyCol = p.tribe === 'roundie' ? C.roundie : C.blockie;
+      if (p.tribe === 'roundie') {
+        c.fillStyle = bodyCol; c.beginPath(); c.arc(0, 0, 20, 0, Math.PI * 2); c.fill(); c.stroke();
+      } else {
+        panel(c, -19, -19, 38, 38, 8, bodyCol, 3);
+      }
+      // Cheeks, eyes, mouth
+      const d = p.facing;
+      c.fillStyle = C.blush;
+      c.beginPath(); c.ellipse(-10 + d * 2, 2, 4, 2.5, 0, 0, Math.PI * 2); c.fill();
+      c.beginPath(); c.ellipse(10 + d * 2, 2, 4, 2.5, 0, 0, Math.PI * 2); c.fill();
+      c.fillStyle = C.ink; c.strokeStyle = C.ink; c.lineWidth = 2.4;
+      if (p.blink > 0) {
+        c.beginPath(); c.moveTo(-10 + d * 2, -4); c.lineTo(-3 + d * 2, -4); c.moveTo(3 + d * 2, -4); c.lineTo(10 + d * 2, -4); c.stroke();
+      } else if (p.expr === 'love') {
+        c.beginPath(); c.arc(-6 + d * 2, -3, 3.8, Math.PI, Math.PI * 2); c.moveTo(10 + d * 2, -3); c.arc(6 + d * 2, -3, 3.8, Math.PI, Math.PI * 2); c.stroke();
+      } else {
+        const er = (p.expr === 'gasp' || p.expr === 'panic') ? 4 : 3;
+        c.beginPath(); c.arc(-6 + d * 2, -5, er, 0, Math.PI * 2); c.arc(6 + d * 2, -5, er, 0, Math.PI * 2); c.fill();
+      }
+      if (p.expr === 'gasp' || p.expr === 'panic') { c.beginPath(); c.arc(d * 2, 6, 4.5, 0, Math.PI * 2); c.fill(); }
+      else { c.beginPath(); c.arc(d * 2, 3, 6, 0.2, Math.PI - 0.2); c.stroke(); }
+
+      if (p.mood === 'hat') {
+        panel(c, -15, -34, 30, 14, 4, p.hatCol, 2.5);
+        c.fillStyle = p.hatCol; c.strokeStyle = C.ink; c.lineWidth = 2.5; c.fillRect(-20, -22, 40, 6); c.strokeRect(-20, -22, 40, 6);
+      } else if (p.mood === 'tinfoil') {
+        c.fillStyle = C.silver; c.strokeStyle = C.ink; c.lineWidth = 2.5;
+        c.beginPath(); c.moveTo(-16, -18); c.lineTo(0, -40); c.lineTo(16, -18); c.closePath(); c.fill(); c.stroke();
+      }
+      if (curWeather() === 'rain' && p.mood !== 'sign') {
+        const ux = 6 * d, uy = -30;
+        c.strokeStyle = C.ink; c.lineWidth = 2.5; c.beginPath(); c.moveTo(16 * d, 0); c.lineTo(ux, uy); c.stroke();
+        c.fillStyle = p.umbCol; c.beginPath(); c.arc(ux, uy + 2, 24, Math.PI, Math.PI * 2); c.closePath(); c.fill(); c.stroke();
+      }
+      c.restore();
+
+      // Cute mood badge above head
+      const tags = { hat: ['HAT', C.violet], conga: ['♪', C.orange], drama: ['!', C.newsRed], wholesome: ['♥', C.pink], music: ['♫', C.teal], hero: ['★', C.violet], juggle: ['🍦', C.pink], panic: ['!', C.newsRed], tinfoil: ['▲', C.silver], sign: ['?', C.newsYellow] };
+      if (tags[p.mood]) {
+        const [sym, col] = tags[p.mood];
+        c.fillStyle = '#fff'; c.strokeStyle = C.ink; c.lineWidth = 2;
+        c.beginPath(); c.arc(p.x, p.y - hop - 42, 12, 0, Math.PI * 2); c.fill(); c.stroke();
+        textOut(c, sym, p.x, p.y - hop - 41, `900 12px ${FONT_UI}`, col === C.silver ? C.ink : col);
+      }
+    }
+
+    function drawEntities(c) {
+      const list = [
+        ...S.peeps.map(p => ({ y: p.y, t: 'peep', r: p })),
+        ...S.pets.map(p => ({ y: p.y, t: 'pet', r: p })),
+        ...S.specials.map(p => ({ y: p.y, t: 'sp', r: p })),
+        ...S.bombers.map(p => ({ y: p.y, t: 'b', r: p }))
+      ].sort((a, b) => a.y - b.y);
+      for (const it of list) {
+        const r = it.r;
+        if (it.t === 'peep') drawPeep(c, r);
+        else if (it.t === 'pet') {
+          c.fillStyle = r.kind === 'cat' ? '#f59e5b' : '#c79767'; c.strokeStyle = C.ink; c.lineWidth = 2.4;
+          c.beginPath(); c.arc(r.x, r.y - Math.abs(Math.sin(r.bob)) * 4, 12, 0, Math.PI * 2); c.fill(); c.stroke();
+          textOut(c, r.kind === 'cat' ? 'c' : 'd', r.x, r.y - 14, `900 1px rgba(0,0,0,0)`, 'transparent');
+          c.fillStyle = C.ink; c.beginPath(); c.arc(r.x - 4, r.y - 2, 2, 0, Math.PI * 2); c.arc(r.x + 4, r.y - 2, 2, 0, Math.PI * 2); c.fill();
+        } else if (it.t === 'sp') {
+          const cols = { bandit: '#333', sheriff: C.sheriff, president: C.presSuit, alien: C.alien, vip: C.gold, mechanic: C.mint, mayorR: C.roundie, mayorB: C.blockie };
+          panel(c, r.x - 20, r.y - 24, 40, 44, 12, cols[r.role] || C.gold, 3, 4);
+          textOut(c, r.role.toUpperCase(), r.x, r.y - 34, `900 11px ${FONT_UI}`, '#fff', 'center', C.ink, 3);
+          if (r.role === 'bandit') textOut(c, '$', r.x + 22, r.y + 4, `900 18px ${FONT_UI}`, C.newsYellow, 'center', C.ink, 3);
+          if (r.role === 'president' && r.sub === 'burrito') textOut(c, 'BURRITO!', r.x, r.y + 30, `900 11px ${FONT_UI}`, C.pink, 'center', C.ink, 2.5);
+        } else {
+          // Cheeky Sunglasses Photobomber!
+          c.fillStyle = C.bomber; c.strokeStyle = C.ink; c.lineWidth = 3;
+          c.beginPath(); c.arc(r.x, r.y, 21, 0, Math.PI * 2); c.fill(); c.stroke();
+          c.fillStyle = C.ink; c.fillRect(r.x - 14, r.y - 7, 12, 7); c.fillRect(r.x + 2, r.y - 7, 12, 7);
+          c.fillStyle = C.newsRed; c.fillRect(r.x - 19, r.y - 16, 38, 6);
+          if (r.state !== 'prowl') {
+            c.fillStyle = C.newsRed; c.strokeStyle = C.ink; c.lineWidth = 2.5;
+            c.beginPath(); c.arc(r.x, r.y - 38, 14, 0, Math.PI * 2); c.fill(); c.stroke();
+            textOut(c, '!', r.x, r.y - 37, `900 18px ${FONT_UI}`, C.newsYellow);
+          }
+        }
+      }
+    }
+
+    function drawLogoEmblem(c, cx, cy, t) {
+      c.save(); c.translate(cx, cy + Math.sin(t * 2.4) * 2.2);
+      // Mini Jumbotron
+      c.save(); c.translate(-22, -4); c.rotate(-0.14);
+      panel(c, -26, -20, 52, 36, 7, C.bezel, 2.5, 4);
+      c.fillStyle = C.newsYellow; roundRectPath(c, -18, -12, 36, 20, 3); c.fill();
+      c.fillStyle = C.newsRed; c.fillRect(-16, -10, 18, 7);
+      c.restore();
+      // Cartoon Camera
+      c.save(); c.translate(16, 4); c.rotate(0.06);
+      panel(c, -13, -27, 26, 14, 5, C.newsRed, 2.5);
+      panel(c, -24, -22, 11, 7, 3, C.mint, 2.2);
+      panel(c, -31, -18, 62, 42, 10, C.paper, 2.8);
+      c.fillStyle = C.newsRed; c.fillRect(-29, -12, 58, 7);
+      if (Math.floor(t * 2.8) % 2 === 0) { c.fillStyle = C.newsRed; c.beginPath(); c.arc(21, -9, 4.2, 0, Math.PI * 2); c.fill(); }
+      c.fillStyle = C.silver; c.strokeStyle = C.ink; c.lineWidth = 2.6;
+      c.beginPath(); c.arc(0, 5, 15, 0, Math.PI * 2); c.fill(); c.stroke();
+      c.fillStyle = C.blockie; c.beginPath(); c.arc(0, 5, 8.5, 0, Math.PI * 2); c.fill(); c.stroke();
+      c.fillStyle = '#fff'; c.beginPath(); c.arc(-3, 2, 2.6, 0, Math.PI * 2); c.fill();
+      c.restore(); c.restore();
+    }
+
+    // ---- UI Screens ----
+    const getMenuRects = () => [
+      { id: 'play',     label: 'Play',     x: W / 2 - 170, y: 294, w: 340, h: 52, col: C.mint },
+      { id: 'chapters', label: 'Chapters', x: W / 2 - 170, y: 356, w: 340, h: 52, col: C.orange },
+      { id: 'settings', label: 'Settings', x: W / 2 - 170, y: 418, w: 340, h: 52, col: C.blockie },
+      { id: 'help',     label: 'Help',     x: W / 2 - 170, y: 480, w: 340, h: 52, col: C.gold },
+    ];
+
+    function drawHUD(c) {
+      const st = curStage();
+      c.fillStyle = 'rgba(246,242,233,0.90)'; c.fillRect(0, 0, W, 74);
+      c.strokeStyle = 'rgba(29,27,24,0.14)'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(0, 74); c.lineTo(W, 74); c.stroke();
+      panel(c, 16, 15, 290, 44, 22, st.accent, 2.5, 3);
+      textOut(c, st.isEndless ? 'ENDLESS PLAZA SANDBOX' : `CH ${st.id}/16  ${st.name}`, 161, 37, `800 13px ${FONT_UI}`, st.isEndless ? C.ink : '#fff');
+
+      const hx = 312, hy = 15, hw = 436, hh = 44;
+      panel(c, hx, hy, hw, hh, 22, '#24211e', 2.5, 3);
+      if (st.mode === 'panic') {
+        c.fillStyle = S.crisisCalmed ? C.mint : C.newsRed;
+        roundRectPath(c, hx + 4, hy + 4, (hw - 8) * clamp(S.panic / 100, 0, 1), hh - 8, 18); c.fill();
+        textOut(c, S.crisisCalmed ? 'PEACE RESTORED  0% PANIC' : `PANIC  ${Math.round(S.panic)}%  TO  0%`, hx + hw / 2, hy + 22, `800 18px ${FONT_UI}`, '#fff', 'center', C.ink, 3);
+      } else {
+        const goal = st.isEndless ? 500 : st.goal;
+        c.fillStyle = S.hype < 22 ? C.newsRed : (st.isEndless && S.hype >= 500 ? C.violet : C.mint);
+        roundRectPath(c, hx + 4, hy + 4, (hw - 8) * clamp(S.hype / goal, 0, 1), hh - 8, 18); c.fill();
+        textOut(c, st.isEndless ? `HYPE ${Math.round(S.hype)}  •  BEST ${S.settings.endlessHigh}` : `HYPE  ${Math.round(S.hype)} / ${st.goal}`, hx + hw / 2, hy + 22, `800 18px ${FONT_UI}`, '#fff', 'center', C.ink, 3);
+      }
+      panel(c, 760, 15, 102, 44, 22, st.isEndless ? C.gold : (S.timer <= 12 ? C.newsRed : '#fffdf6'), 2.5, 3);
+      textOut(c, st.isEndless ? 'NO TIMER' : `${Math.ceil(S.timer)}s`, 811, 37, `800 17px ${FONT_UI}`, (!st.isEndless && S.timer <= 12) ? '#fff' : C.ink);
+      panel(c, 874, 15, 122, 44, 22, C.blockie, 2.5, 3);
+      textOut(c, `${S.photosTaken} SNAPS`, 935, 37, `800 13px ${FONT_UI}`, '#fff', 'center', C.ink, 2);
+
+      if (S.streak >= 3 && S.state === 'playing') {
+        const is3x = S.streak >= 6;
+        const txt = is3x ? `3x FRONT PAGE STREAK  •  ${S.streak} IN A ROW  •  x2.0 HYPE` : `2x VIRAL STREAK  •  ${S.streak} IN A ROW  •  x1.5 HYPE`;
+        c.font = `800 13px ${FONT_UI}`;
+        const sw = c.measureText(txt).width + 44;
+        panel(c, W / 2 - sw / 2, 82, sw, 30, 15, is3x ? C.violet : C.orange, 2.5, 3);
+        textOut(c, txt, W / 2, 97, `800 13px ${FONT_UI}`, '#fff', 'center', C.ink, 2);
+      }
+    }
+
+    function drawViewfinder(c) {
+      const x = S.vx - VF_W / 2, y = S.vy - VF_H / 2;
+      const st = curStage();
+      let kind = evalVF(S.vx, S.vy);
+      if (kind !== 'boring' && kind !== 'photobomb' && kind !== 'festival' && kind === S.lastTrend) kind = 'stale';
+      const tr = TRENDS[kind];
+      const great = st.mode === 'panic' ? tr.panic < 0 : tr.hype > 0;
+      const col = great ? '#22cc55' : tr.col;
+      snapBtn.classList.toggle('ready', great);
+
+      c.fillStyle = great ? 'rgba(34,204,85,0.12)' : 'rgba(29,27,24,0.04)';
+      c.fillRect(x, y, VF_W, VF_H);
+      c.strokeStyle = col; c.lineWidth = 6;
+      const k = 28;
+      c.beginPath();
+      c.moveTo(x, y + k); c.lineTo(x, y); c.lineTo(x + k, y);
+      c.moveTo(x + VF_W - k, y); c.lineTo(x + VF_W, y); c.lineTo(x + VF_W, y + k);
+      c.moveTo(x, y + VF_H - k); c.lineTo(x, y + VF_H); c.lineTo(x + k, y + VF_H);
+      c.moveTo(x + VF_W - k, y + VF_H); c.lineTo(x + VF_W, y + VF_H); c.lineTo(x + VF_W, y + VF_H - k);
+      c.stroke();
+      panel(c, x + 8, y + 8, 62, 22, 11, '#1d1b18', 0);
+      c.fillStyle = C.newsRed; c.beginPath(); c.arc(x + 22, y + 19, 4.5, 0, Math.PI * 2); c.fill();
+      textOut(c, 'REC', x + 46, y + 19, `900 11px ${FONT_UI}`, '#fff');
+      if (S.settings.previewBadge && kind !== 'boring') {
+        const lbl = (great ? 'GREAT SHOT: ' : '') + tr.label;
+        c.font = `800 12px ${FONT_UI}`;
+        const bw = c.measureText(lbl).width + 26;
+        panel(c, S.vx - bw / 2, y - 30, bw, 24, 12, col, 2);
+        textOut(c, lbl, S.vx, y - 18, `800 12px ${FONT_UI}`, '#fff', 'center', C.ink, 2);
+      }
+    }
+
+    function drawBreaking(c) {
+      const b = S.breaking; if (!b) return;
+      c.fillStyle = 'rgba(29,27,24,0.62)'; c.fillRect(0, 0, W, H);
+      const by = 114;
+      panel(c, -8, by, W + 16, 486, 0, C.newsRed, 4);
+      c.fillStyle = C.newsYellow; c.fillRect(0, by + 10, W, 72); c.fillRect(0, by + 438, W, 38);
+      textOut(c, 'BREAKING NEWS', W / 2, by + 46, `900 56px ${FONT_DISP}`, C.newsRed, 'center', C.ink, 3);
+
+      // Polaroid left
+      c.save(); c.translate(210, by + 258); c.rotate(-0.04);
+      panel(c, -138, -118, 276, 236, 12, '#fffdf6', 3, 10);
+      if (b.snap) c.drawImage(b.snap, -120, -100, 240, 162);
+      c.strokeStyle = C.ink; c.lineWidth = 2.4; c.strokeRect(-120, -100, 240, 162);
+      textOut(c, `${b.tag}  —  CH ${S.stageIdx}`, 0, 84, `800 13px ${FONT_UI}`, C.ink);
+      c.restore();
+
+      // Talking News Anchor
+      c.save(); c.translate(450, by + 276);
+      panel(c, -56, 36, 112, 46, 10, C.bezel, 3);
+      panel(c, -34, -8, 68, 52, 14, '#2f3d5c', 3);
+      c.fillStyle = '#fff'; c.beginPath(); c.moveTo(-10, -8); c.lineTo(10, -8); c.lineTo(0, 18); c.closePath(); c.fill();
+      c.fillStyle = C.newsRed; c.beginPath(); c.moveTo(-4, -2); c.lineTo(4, -2); c.lineTo(0, 22); c.closePath(); c.fill();
+      c.fillStyle = '#f5cfa0'; c.strokeStyle = C.ink; c.lineWidth = 3; c.beginPath(); c.arc(0, -34, 28, 0, Math.PI * 2); c.fill(); c.stroke();
+      c.fillStyle = '#2d241e'; c.beginPath(); c.arc(0, -40, 26, Math.PI, Math.PI * 2); c.fill();
+      c.fillStyle = C.ink; c.beginPath(); c.arc(-9, -36, 3.2, 0, Math.PI * 2); c.arc(9, -36, 3.2, 0, Math.PI * 2); c.fill();
+      c.fillStyle = C.ink; c.beginPath(); c.ellipse(0, -21, 7, 2 + b.mouth * 6, 0, 0, Math.PI * 2); c.fill();
+      c.restore();
+
+      // Headline + Editorial Note
+      const rx = 556, rw = 676;
+      panel(c, rx, by + 114, 212, 36, 18, b.col, 2.5, 3);
+      textOut(c, b.label, rx + 106, by + 132, `800 13px ${FONT_UI}`, '#fff', 'center', C.ink, 2);
+      const dTxt = b.isPanic ? (b.delta < 0 ? `${b.delta} PANIC` : `+${b.delta} PANIC`) : (b.delta >= 0 ? `+${b.delta} HYPE` : `${b.delta} HYPE`);
+      panel(c, rx + 226, by + 114, 152, 36, 18, b.isPanic ? (b.delta < 0 ? C.mint : C.newsRed) : (b.delta >= 0 ? C.mint : C.newsRed), 2.5, 3);
+      textOut(c, dTxt, rx + 302, by + 132, `800 18px ${FONT_UI}`, '#fff', 'center', C.ink, 2);
+
+      panel(c, rx - 10, by + 162, rw + 10, 174, 16, 'rgba(36,26,26,0.34)', 0);
+      const shown = b.speaking ? b.headline.slice(0, b.shown) : b.headline;
+      wrapText(c, shown, rx + 10, by + 182, rw - 28, 36, 'left', '#fff', `800 28px ${FONT_UI}`);
+      textOut(c, b.sub, rx, by + 362, `700 20px ${FONT_UI}`, C.newsYellow, 'left', C.ink, 2.5);
+      panel(c, rx - 10, by + 388, rw + 10, 36, 12, 'rgba(36,26,26,0.46)', 0);
+      textOut(c, b.note, rx + 10, by + 406, `600 14px ${FONT_UI}`, '#fcf5e0', 'left');
+      textOut(c, b.speaking ? 'LIVE REPORTER AT DESK  /  HEADLINE HUSTLE CHANNEL 4  /  ON AIR' : `HEADLINE HUSTLE  /  ${b.tag}  /  CHANNEL 4`, W / 2, by + 457, `800 13px ${FONT_UI}`, C.ink);
+
+      if (b.speaking) {
+        panel(c, W / 2 - 120, 622, 240, 34, 17, '#292424', 2, 2);
+        textOut(c, 'ON AIR...', W / 2, 639, `800 13px ${FONT_UI}`, C.newsYellow);
+        c.fillStyle = C.newsYellow; c.fillRect(W / 2 - 102, 650, 204 * clamp(b.elapsed / b.dur, 0, 1), 3);
+      } else {
+        textOut(c, 'TAP OR CLICK ANYWHERE TO CONTINUE', W / 2, 642, `800 16px ${FONT_UI}`, C.newsYellow, 'center', C.ink, 3);
+      }
+    }
+
+    function drawScrapbook(c, forExport = false) {
+      c.fillStyle = '#e0d6c2'; c.fillRect(0, 0, W, H);
+      c.strokeStyle = C.wood; c.lineWidth = 10; roundRectPath(c, 10, 10, W - 20, H - 20, 18); c.stroke();
+      panel(c, W / 2 - 440, 22, 880, 72, 22, C.newsYellow, 3, 5);
+      textOut(c, 'HEADLINE HUSTLE — HALL OF FAME', W / 2, 48, `900 28px ${FONT_UI}`, C.newsRed, 'center', C.ink, 2);
+      textOut(c, `CHAPTERS ${S.scrapPage === 1 ? '1 TO 8' : '9 TO 16'}  /  ${S.photosTaken} TOTAL SNAPS  /  BEST STREAK: ${S.settings.bestStreak}`, W / 2, 76, `800 13px ${FONT_UI}`, C.ink);
+      const cw = 238, ch = 198, gx = 34, gy = 20, x0 = (W - (4 * cw + 3 * gx)) / 2, y0 = 112;
+      const base = S.scrapPage === 1 ? 1 : 9;
+      for (let slot = 0; slot < 8; slot++) {
+        const idx = base + slot, item = S.chapterPhotos[idx], st = STAGES[idx - 1];
+        const col = slot % 4, row = Math.floor(slot / 4), x = x0 + col * (cw + gx), y = y0 + row * (ch + gy);
+        panel(c, x, y, cw, ch, 12, '#fffdf6', 2.5, 5);
+        panel(c, x + 10, y - 10, cw - 20, 24, 12, item ? item.col : st.accent, 2);
+        textOut(c, `CH ${idx}  ${st.sub}`, x + cw / 2, y + 2, `800 12px ${FONT_UI}`, '#fff', 'center', C.ink, 2);
+        if (item && item.snap) c.drawImage(item.snap, x + 12, y + 20, cw - 24, 102);
+        else { c.fillStyle = C.paperDark; c.fillRect(x + 12, y + 20, cw - 24, 102); }
+        c.strokeStyle = C.ink; c.lineWidth = 2; c.strokeRect(x + 12, y + 20, cw - 24, 102);
+        wrapText(c, item ? item.headline : 'NO PHOTO CAPTURED', x + cw / 2, y + 128, cw - 20, 15, 'center', C.ink, `700 11.5px ${FONT_UI}`);
+      }
+      panel(c, 113, 540, 1054, 74, 18, '#fffdf6', 2.5, 5);
+      wrapText(c, 'Every lens is a megaphone—what you focus on becomes the culture. Choose truth, humor, and kindness over cheap outrage.', 137, 556, 690, 22, 'left', C.ink, `600 16px ${FONT_UI}`);
+      const pr = pressRating();
+      textOut(c, `PRESS RATING: ${pr.label}`, 867, 562, `800 14px ${FONT_UI}`, pr.col, 'left', C.ink, 1.5);
+      c.fillStyle = C.newsRed; roundRectPath(c, 867, 578, 274, 9, 4); c.fill();
+      c.fillStyle = C.mint; roundRectPath(c, 867, 578, 274 * (pr.pct / 100), 9, 4); c.fill();
+      textOut(c, `Kindness ${pr.kind} / Chaos ${pr.chaos} (${pr.pct}%)`, 867, 599, `700 12px ${FONT_UI}`, C.ink, 'left');
+
+      if (!forExport) {
+        panel(c, 120, 632, 180, 48, 24, C.blockie, 2.5, 3); textOut(c, 'PREV PAGE', 210, 656, `800 14px ${FONT_UI}`, '#fff');
+        panel(c, 318, 632, 180, 48, 24, C.blockie, 2.5, 3); textOut(c, 'NEXT PAGE', 408, 656, `800 14px ${FONT_UI}`, '#fff');
+        panel(c, 516, 632, 248, 48, 24, C.newsYellow, 2.5, 3); textOut(c, 'Save Scrapbook PNG', 640, 656, `800 14px ${FONT_UI}`, C.ink);
+        panel(c, 920, 632, 240, 48, 24, C.mint, 2.5, 3); textOut(c, 'PLAY AGAIN', 1040, 656, `800 14px ${FONT_UI}`, '#fff');
+      }
+    }
+
+    function exportScrapbookPNG() {
+      const ec = document.createElement('canvas'); ec.width = W; ec.height = H;
+      drawScrapbook(ec.getContext('2d'), true);
+      const a = document.createElement('a');
+      a.download = `HeadlineHustle_Scrapbook_${Math.floor(Date.now() / 1000)}.png`;
+      a.href = ec.toDataURL('image/png');
+      a.click();
+      S.toasts.push({ title: 'Saved Scrapbook PNG!', col: C.mint, age: 0, dur: 3.6 });
+      AudioSys.play('actclear', 1.18);
+    }
+
+    // ---- Main Loop ----
+    let lastTs = performance.now();
+    function update(dt) {
+      S.t += dt;
+      S.vx = lerp(S.vx, clamp(S.mx, VF_W / 2 + 10, W - VF_W / 2 - 10), Math.min(1, 22 * dt));
+      S.vy = lerp(S.vy, clamp(S.my, VF_H / 2 + 80, H - VF_H / 2 - 12), Math.min(1, 22 * dt));
+      if (S.flash > 0) S.flash = Math.max(0, S.flash - dt * 3.8);
+      if (S.shake > 0) { S.shake = Math.max(0, S.shake - dt * 30); S.sx = rnd(-S.shake, S.shake); S.sy = rnd(-S.shake, S.shake); } else { S.sx = S.sy = 0; }
+      S.floaters = S.floaters.filter(f => { f.life -= dt; f.y = Math.max(92, f.y - 34 * dt); return f.life > 0; });
+      S.toasts = S.toasts.filter(t => { t.age += dt; return t.age < t.dur; });
+
+      const st = curStage();
+      if (st.isEndless && S.state === 'playing') {
+        S.weatherTimer += dt;
+        if (S.weatherTimer >= 28) { S.weatherTimer = 0; S.weatherIdx = (S.weatherIdx + 1) % WEATHER_CYCLE.length; }
+      }
+      const w = curWeather();
+      if (w === 'rain') S.rain.forEach(rd => { rd.x -= rd.spd * 0.24 * dt; rd.y += rd.spd * dt; if (rd.y > H + 20) { rd.x = rnd(0, W + 220); rd.y = -20; } });
+      if (w === 'night') S.fireflies.forEach(ff => { ff.x = clamp(ff.x + ff.vx * dt + Math.sin(S.t + ff.ph) * 14 * dt, 70, W - 70); ff.y = clamp(ff.y + ff.vy * dt, 185, 645); });
+      if (st.isFestival || st.isFinale || S.crisisCalmed) S.confetti.forEach(cf => { cf.x = (cf.x + cf.vx * dt + W) % W; cf.y = (cf.y + cf.vy * dt) % H; cf.rot += 2.5 * dt; });
+      if (S.ufo) S.ufo.x = S.ufo.shadowOnly ? (((S.ufo.x + 150 * dt) % (W + 300)) - 150) : (W / 2 + Math.sin(S.t * 0.7) * 260);
+
+      if (S.state === 'breaking' && S.breaking) {
+        const b = S.breaking; b.elapsed += dt;
+        if (b.speaking) {
+          const p = clamp(b.elapsed / b.dur, 0, 1);
+          b.shown = Math.max(1, Math.floor(p * b.headline.length));
+          b.mouth = 0.5 + 0.5 * Math.sin(b.elapsed * 26);
+          b.mumT -= dt;
+          if (b.mumT <= 0) {
+            b.mumT = b.urgent ? rnd(0.11, 0.14) : rnd(0.125, 0.16);
+            let pitch = b.urgent ? rnd(0.84, 1.02) : rnd(1.0, 1.24);
+            if (b.streak >= 6) pitch *= 1.18; else if (b.streak >= 3) pitch *= 1.10;
+            AudioSys.play('mum', pitch);
+          }
+          if (p >= 1) { b.speaking = false; b.shown = b.headline.length; b.mouth = 0; }
+        }
+        return;
+      }
+      if (['paused', 'stageintro', 'stageclear', 'demonetized', 'scrapbook'].includes(S.state)) return;
+
+      if (S.state === 'playing') {
+        if (!st.isEndless) S.timer = Math.max(0, S.timer - dt);
+        S.idleTime += dt; if (S.idleTime >= HINT_DELAY) S.tipActive = true;
+        if (st.mode === 'panic') {
+          if (!S.crisisCalmed) S.panic = clamp(S.panic + st.drain * dt, 0, 100);
+          if (S.timer <= 0 && !S.crisisCalmed) { S.state = 'demonetized'; AudioSys.play('fail'); syncWebControls(); return; }
+        } else {
+          S.hype = Math.max(0, S.hype - st.drain * dt);
+          if (S.hype <= 0 || (!st.isEndless && S.timer <= 0)) { S.state = 'demonetized'; AudioSys.play('fail'); syncWebControls(); return; }
+        }
+        S.directorTimer -= dt; if (S.directorTimer <= 0) { S.directorTimer = 1.9; seedMoments(); }
+      }
+
+      // Update peeps, pets, specials, bombers
+      for (const p of S.peeps) {
+        if (p.blink > 0) p.blink -= dt; else { p.blinkT -= dt; if (p.blinkT <= 0) { p.blink = 0.12; p.blinkT = rnd(2.2, 5.2); } }
+        if (p.mood !== 'idle' && p.mood !== 'panic' && p.moodT > 0) { p.moodT -= dt; if (p.moodT <= 0) { p.mood = 'idle'; p.expr = 'happy'; p.congaPrev = null; pickTarget(p); } }
+        let tx = p.tx, ty = p.ty, sp = p.speed;
+        if (p.mood === 'conga' && p.congaPrev) { tx = p.congaPrev.x - 42; ty = p.congaPrev.y; sp = 110; }
+        const dx = tx - p.x, dy = ty - p.y, d = Math.hypot(dx, dy);
+        if (d > 8) { p.x += (dx / d) * sp * dt; p.y += (dy / d) * sp * dt; p.facing = dx >= 0 ? 1 : -1; p.bob += dt * 8; }
+        else { p.wait -= dt; if (p.wait <= 0) { p.wait = rnd(0.8, 2.2); pickTarget(p); } }
+        p.x = clamp(p.x, PLAZA.x1 + 28, st.hasBank || st.hasNewsVan ? PLAZA.x2 - 190 : PLAZA.x2 - 30);
+        p.y = clamp(p.y, PLAZA.y1 + 24, PLAZA.y2 - 22);
+      }
+      for (const pet of S.pets) {
+        pet.bob += dt * 9; pet.t -= dt;
+        const dx = pet.tx - pet.x, dy = pet.ty - pet.y, d = Math.hypot(dx, dy);
+        if (d > 10) { pet.x += (dx / d) * 65 * dt; pet.y += (dy / d) * 65 * dt; }
+        if (pet.t <= 0) { pet.t = rnd(1.5, 3.5); pet.tx = rnd(190, 1060); pet.ty = rnd(395, 615); }
+      }
+      for (const m of S.mounds) { m.t -= dt; if (m.t <= 0) { m.up = !m.up; m.t = rnd(2, 3.5); } }
+      for (const sp of S.specials) {
+        sp.timer -= dt;
+        if (sp.role === 'bandit' && sp.timer <= 0) { sp.sub = sp.sub === 'sneak' ? 'trip' : 'sneak'; sp.timer = 4; sp.tx = rnd(260, 920); sp.ty = rnd(410, 610); }
+        if (sp.role === 'vip' && sp.timer <= 0) { sp.sub = sp.sub === 'pose' ? 'slip' : 'pose'; sp.timer = 3.5; sp.tx = rnd(300, 940); sp.ty = rnd(430, 590); }
+        const dx = sp.tx - sp.x, dy = sp.ty - sp.y, d = Math.hypot(dx, dy);
+        if (d > 8) { sp.x += (dx / d) * 85 * dt; sp.y += (dy / d) * 85 * dt; }
+      }
+      for (const b of S.bombers) {
+        b.t -= dt;
+        if (b.state === 'prowl' && b.t <= 0 && S.state === 'playing') { b.state = 'warn'; b.t = 0.7; b.tx = S.vx; b.ty = S.vy; }
+        else if (b.state === 'warn' && b.t <= 0) { b.state = 'dash'; b.t = 1.1; }
+        else if (b.state === 'dash') {
+          const dx = b.tx - b.x, dy = b.ty - b.y, d = Math.hypot(dx, dy);
+          if (d > 8) { b.x += (dx / d) * 240 * dt; b.y += (dy / d) * 240 * dt; }
+          if (b.t <= 0) { b.state = 'prowl'; b.t = rnd(2.2, 3.8); b.tx = rnd(140, 1000); b.ty = rnd(390, 620); }
+        }
+      }
+    }
+
+    function render() {
+      ctx.save(); ctx.translate(S.sx, S.sy);
+      drawPlaza(ctx, true); drawEntities(ctx);
+      const w = curWeather();
+      if (w === 'rain') {
+        ctx.strokeStyle = 'rgba(194,224,250,0.44)'; ctx.lineWidth = 1.8;
+        ctx.beginPath(); for (const rd of S.rain) { ctx.moveTo(rd.x, rd.y); ctx.lineTo(rd.x - rd.len * 0.24, rd.y + rd.len); } ctx.stroke();
+      } else if (w === 'night') {
+        for (const ff of S.fireflies) {
+          const gl = 0.45 + 0.55 * Math.sin(S.t * 3.8 + ff.ph);
+          ctx.fillStyle = `rgba(255,230,92,${0.24 * gl})`; ctx.beginPath(); ctx.arc(ff.x, ff.y, ff.r * 3.2, 0, Math.PI * 2); cArcFill();
+          ctx.fillStyle = `rgba(255,247,168,${0.88 * gl})`; ctx.beginPath(); ctx.arc(ff.x, ff.y, ff.r, 0, Math.PI * 2); cArcFill();
+        }
+      }
+      function cArcFill() { ctx.fill(); }
+      if (curStage().isFestival || curStage().isFinale || S.crisisCalmed) {
+        for (const cf of S.confetti) { ctx.save(); ctx.translate(cf.x, cf.y); ctx.rotate(cf.rot); ctx.fillStyle = cf.col; ctx.fillRect(-5, -3, 10, 6); ctx.restore(); }
+      }
+      ctx.restore();
+
+      if (S.state === 'title') {
+        ctx.fillStyle = 'rgba(246,242,233,0.34)'; ctx.fillRect(0, 0, W, H);
+        panel(ctx, W / 2 - 360, 78, 720, 198, 30, 'rgba(255,253,246,0.92)', 3, 10);
+        drawLogoEmblem(ctx, W / 2, 68, S.t);
+        panel(ctx, W / 2 - 134, 110, 268, 26, 13, C.newsRed, 2);
+        textOut(ctx, '16-CHAPTER STORY CAMPAIGN', W / 2, 123, `800 12px ${FONT_UI}`, '#fff');
+        textOut(ctx, 'HEADLINE HUSTLE', W / 2, 182, `900 62px ${FONT_DISP}`, C.ink);
+        textOut(ctx, 'Snap the chaos. Shape the town.', W / 2, 232, `700 20px ${FONT_UI}`, C.newsRed);
+        getMenuRects().forEach((it, i) => {
+          const act = S.menuIdx === i;
+          panel(ctx, it.x, it.y, it.w, it.h, 26, act ? it.col : 'rgba(255,253,246,0.95)', 2.5, act ? 5 : 3);
+          textOut(ctx, it.label, it.x + it.w / 2, it.y + it.h / 2, `800 26px ${FONT_UI}`, act && it.id !== 'help' ? '#fff' : C.ink);
+        });
+        if (S.settings.highestUnlocked > 1) {
+          panel(ctx, W / 2 - 150, 558, 300, 38, 19, C.newsYellow, 2.5, 3);
+          textOut(ctx, `CONTINUE CHAPTER ${S.settings.highestUnlocked}`, W / 2, 577, `800 13px ${FONT_UI}`, C.ink);
+        }
+        panel(ctx, 22, H - 54, 192, 34, 17, 'rgba(255,253,246,0.92)', 2);
+        ctx.fillStyle = C.mint; ctx.beginPath(); ctx.arc(38, H - 37, 4.5, 0, Math.PI * 2); ctx.fill();
+        textOut(ctx, `v${VERSION}  •  Web Edition`, 124, H - 37, `800 13px ${FONT_UI}`, C.ink);
+        panel(ctx, W - 200, H - 54, 178, 34, 17, 'rgba(255,253,246,0.92)', 2);
+        textOut(ctx, `Press Badges  ${achCount()}/${ACHIEVEMENTS.length}`, W - 111, H - 37, `800 13px ${FONT_UI}`, C.ink);
+      } else if (S.state === 'chapters') {
+        ctx.fillStyle = 'rgba(29,27,24,0.62)'; ctx.fillRect(0, 0, W, H);
+        panel(ctx, 130, 42, 1020, 636, 28, '#fffdf6', 3, 12);
+        textOut(ctx, 'CHAPTER SELECT', W / 2, 70, `800 13px ${FONT_UI}`, C.newsRed);
+        textOut(ctx, 'Replay Any Unlocked Chapter or Go Endless', W / 2, 98, `800 26px ${FONT_UI}`, C.ink);
+        const cw = 228, ch = 86, gx = 16, gy = 14, x0 = 130 + (1020 - (4 * cw + 3 * gx)) / 2, y0 = 134;
+        STAGES.forEach((st, idx) => {
+          const rx = x0 + (idx % 4) * (cw + gx), ry = y0 + Math.floor(idx / 4) * (ch + gy);
+          const un = idx + 1 <= S.settings.highestUnlocked;
+          panel(ctx, rx, ry, cw, ch, 16, un ? C.paper : '#dedad0', 2);
+          panel(ctx, rx + 10, ry + 10, 56, 22, 11, un ? st.accent : C.stone, 0);
+          textOut(ctx, `CH ${st.id}`, rx + 38, ry + 21, `800 12px ${FONT_UI}`, '#fff');
+          if (!un) textOut(ctx, 'LOCKED', rx + cw - 12, ry + 21, `800 11px ${FONT_UI}`, '#736d65', 'right');
+          textOut(ctx, st.name, rx + 12, ry + 50, `800 12px ${FONT_UI}`, un ? C.ink : '#736d65', 'left');
+          textOut(ctx, st.sub, rx + 12, ry + 68, `600 11.5px ${FONT_UI}`, '#6b655c', 'left');
+        });
+        panel(ctx, 190, 538, 900, 62, 31, C.newsYellow, 3, 4);
+        textOut(ctx, 'ENDLESS PLAZA SANDBOX', 230, 569, `900 24px ${FONT_UI}`, C.ink, 'left');
+        textOut(ctx, `BEST ${S.settings.endlessHigh} HYPE  •  STREAK ${S.settings.bestStreak}`, 1060, 569, `800 13px ${FONT_UI}`, C.ink, 'right');
+        panel(ctx, W / 2 - 130, 614, 260, 44, 22, C.blockie, 2.5, 3);
+        textOut(ctx, 'Back', W / 2, 636, `800 14px ${FONT_UI}`, '#fff');
+      } else if (S.state === 'badges') {
+        ctx.fillStyle = 'rgba(29,27,24,0.62)'; ctx.fillRect(0, 0, W, H);
+        panel(ctx, 160, 74, 960, 572, 28, '#fffdf6', 3, 12);
+        textOut(ctx, `Press Achievements  (${achCount()}/${ACHIEVEMENTS.length} Unlocked)`, W / 2, 122, `800 26px ${FONT_UI}`, C.ink);
+        ACHIEVEMENTS.forEach((a, i) => {
+          const rx = 200 + (i % 2) * 450, ry = 176 + Math.floor(i / 2) * 102, un = !!S.achievements[a.id];
+          panel(ctx, rx, ry, 424, 88, 18, un ? C.paper : '#e6e1d7', 2);
+          ctx.fillStyle = un ? a.col : C.stone; ctx.beginPath(); ctx.arc(rx + 42, ry + 44, 22, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = C.ink; ctx.lineWidth = 2; ctx.stroke();
+          textOut(ctx, un ? '★' : '•', rx + 42, ry + 45, `900 18px ${FONT_UI}`, '#fff');
+          textOut(ctx, un ? a.title : 'Locked Badge', rx + 78, ry + 29, `800 18px ${FONT_UI}`, un ? C.ink : '#6b655c', 'left');
+          wrapText(ctx, a.desc, rx + 78, ry + 48, 332, 16, 'left', '#524c44', `600 12.5px ${FONT_UI}`);
+        });
+        panel(ctx, W / 2 - 130, 584, 260, 44, 22, C.blockie, 2.5, 3);
+        textOut(ctx, 'Back to Menu', W / 2, 606, `800 14px ${FONT_UI}`, '#fff');
+      } else if (S.state === 'settings') {
+        ctx.fillStyle = 'rgba(29,27,24,0.60)'; ctx.fillRect(0, 0, W, H);
+        panel(ctx, W / 2 - 320, 100, 640, 510, 28, '#fffdf6', 3, 12);
+        textOut(ctx, 'Broadcast Preferences', W / 2, 152, `800 28px ${FONT_UI}`, C.ink);
+        const rows = [
+          ['muted', 'Mute Audio (M)', S.settings.muted],
+          ['snapTips', 'Show "SNAP HERE!" Tips', S.settings.snapTips],
+          ['previewBadge', 'Viewfinder Preview Badge', S.settings.previewBadge],
+          ['screenShake', 'Screen Shake & Flash', S.settings.screenShake],
+        ];
+        rows.forEach((r, i) => {
+          const ry = 220 + i * 68;
+          textOut(ctx, r[1], W / 2 - 260, ry + 18, `700 20px ${FONT_UI}`, C.ink, 'left');
+          panel(ctx, W / 2 + 150, ry, 108, 38, 19, r[2] ? C.mint : C.stone, 2);
+          textOut(ctx, r[2] ? 'ON' : 'OFF', W / 2 + 204, ry + 19, `800 14px ${FONT_UI}`, '#fff');
+        });
+        panel(ctx, W / 2 - 130, 534, 260, 46, 23, C.blockie, 2.5, 3);
+        textOut(ctx, 'Back', W / 2, 557, `800 14px ${FONT_UI}`, '#fff');
+      } else if (S.state === 'help') {
+        ctx.fillStyle = 'rgba(29,27,24,0.62)'; ctx.fillRect(0, 0, W, H);
+        panel(ctx, 180, 74, 920, 570, 28, '#fffdf6', 3, 12);
+        textOut(ctx, 'How to Play Headline Hustle', W / 2, 126, `800 28px ${FONT_UI}`, C.ink);
+        const lines = [
+          ['Desktop Controls', 'Aim with mouse and Left-Click when the corners glow green to air live onto the Jumbotron.'],
+          ['Mobile & Tablet Touch', 'Drag anywhere to aim (your finger offset keeps subjects visible) and tap the red/green SNAP button.'],
+          ['Streaks & Photobombers', 'Chain 3+ clean shots for 2x (1.5x Hype) and 6+ for 3x (2.0x Hype). Avoid photobombers & boring pavement!'],
+          ['Crisis Stages & Scrapbook', 'During emergency broadcasts, capture calm hugs or the burrito twist to drop Panic to 0%, then save your PNG Scrapbook!'],
+        ];
+        lines.forEach(([t, b], i) => {
+          panel(ctx, 224, 174 + i * 96, 832, 82, 18, C.paper, 2);
+          textOut(ctx, t, 250, 198 + i * 96, `800 18px ${FONT_UI}`, C.newsRed, 'left');
+          wrapText(ctx, b, 250, 218 + i * 96, 780, 20, 'left', C.ink, `600 15px ${FONT_UI}`);
+        });
+        panel(ctx, W / 2 - 130, 576, 260, 44, 22, C.blockie, 2.5, 3);
+        textOut(ctx, 'Back to Menu', W / 2, 598, `800 14px ${FONT_UI}`, '#fff');
+      } else if (S.state === 'stageintro') {
+        const st = curStage(); drawHUD(ctx);
+        ctx.fillStyle = 'rgba(29,27,24,0.62)'; ctx.fillRect(0, 0, W, H);
+        panel(ctx, W / 2 - 380, 126, 760, 466, 28, '#fffdf6', 3, 12);
+        panel(ctx, W / 2 - 352, 152, 704, 86, 18, st.accent, 2.5);
+        textOut(ctx, st.isEndless ? 'SANDBOX MODE' : `CHAPTER ${st.id} OF 16`, W / 2, 176, `800 13px ${FONT_UI}`, st.isEndless ? C.ink : C.newsYellow);
+        textOut(ctx, st.name, W / 2, 208, `900 28px ${FONT_UI}`, st.isEndless ? C.ink : '#fff', 'center', st.isEndless ? null : C.ink, 3);
+        textOut(ctx, st.sub, W / 2, 268, `700 20px ${FONT_UI}`, C.newsRed);
+        wrapText(ctx, st.intro, W / 2, 294, 650, 24, 'center', C.ink, `500 16px ${FONT_UI}`);
+        panel(ctx, W / 2 - 332, 364, 664, 84, 16, '#efe9db', 1.5);
+        textOut(ctx, st.isEndless ? 'SANDBOX TIP' : 'MEDIA LESSON', W / 2 - 260, 384, `800 12px ${FONT_UI}`, C.teal);
+        wrapText(ctx, st.lesson, W / 2 - 310, 404, 620, 20, 'left', C.ink, `600 14px ${FONT_UI}`);
+        panel(ctx, W / 2 - 240, 470, 480, 44, 22, C.newsYellow, 2.5, 3);
+        textOut(ctx, st.isEndless ? `NO TIMER  /  BEST: ${S.settings.endlessHigh}  /  STREAK: ${S.settings.bestStreak}` : (st.mode === 'panic' ? `CALM PANIC: 100% TO 0%  /  ${st.timer}s` : `TARGET: ${st.goal} HYPE  /  ${st.timer}s`), W / 2, 492, `800 14px ${FONT_UI}`, C.ink);
+        textOut(ctx, 'TAP OR CLICK ANYWHERE TO CONTINUE', W / 2, 548, `800 14px ${FONT_UI}`, C.newsRed);
+      } else if (S.state === 'playing') {
+        drawHUD(ctx); drawViewfinder(ctx);
+      } else if (S.state === 'breaking') {
+        drawHUD(ctx); drawBreaking(ctx);
+      } else if (S.state === 'stageclear') {
+        drawHUD(ctx); ctx.fillStyle = 'rgba(29,27,24,0.60)'; ctx.fillRect(0, 0, W, H);
+        panel(ctx, W / 2 - 330, 170, 660, 356, 28, '#fffdf6', 3, 12);
+        panel(ctx, W / 2 - 302, 198, 604, 74, 18, C.mint, 2.5);
+        textOut(ctx, `CHAPTER ${S.stageIdx} COMPLETE`, W / 2, 235, `900 38px ${FONT_UI}`, '#fff', 'center', C.ink, 3);
+        const nx = STAGES[S.stageIdx];
+        textOut(ctx, nx ? `Up next: Chapter ${nx.id} — ${nx.name}` : 'Opening the Hall of Fame Scrapbook!', W / 2, 340, `700 19px ${FONT_UI}`, C.ink);
+        textOut(ctx, 'TAP OR CLICK ANYWHERE TO CONTINUE', W / 2, 460, `800 14px ${FONT_UI}`, C.newsRed);
+      } else if (S.state === 'demonetized') {
+        drawHUD(ctx); ctx.fillStyle = 'rgba(29,27,24,0.66)'; ctx.fillRect(0, 0, W, H);
+        panel(ctx, W / 2 - 330, 166, 660, 366, 28, '#fffdf6', 3, 12);
+        panel(ctx, W / 2 - 302, 194, 604, 78, 18, C.newsRed, 2.5);
+        textOut(ctx, 'CHANNEL DEMONETIZED', W / 2, 233, `900 28px ${FONT_UI}`, C.newsYellow, 'center', C.ink, 3);
+        panel(ctx, W / 2 - 150, 376, 300, 56, 28, C.newsYellow, 3, 4);
+        textOut(ctx, S.isEndless ? 'RETRY ENDLESS' : `RETRY CHAPTER ${S.stageIdx}`, W / 2, 404, `800 19px ${FONT_UI}`, C.ink);
+      } else if (S.state === 'paused') {
+        drawHUD(ctx); ctx.fillStyle = 'rgba(29,27,24,0.58)'; ctx.fillRect(0, 0, W, H);
+        panel(ctx, W / 2 - 220, 128, 440, 464, 28, '#fffdf6', 3, 12);
+        textOut(ctx, 'BROADCAST PAUSED', W / 2, 174, `900 26px ${FONT_UI}`, C.newsRed);
+        [['RESUME', C.mint, '#fff'], ['CHAPTERS', C.orange, '#fff'], ['SETTINGS', C.blockie, '#fff'], ['RESTART', C.gold, C.ink], ['MAIN MENU', C.paperDark, C.ink]].forEach(([lbl, bg, tc], i) => {
+          panel(ctx, W / 2 - 160, 222 + i * 62, 320, 50, 25, bg, 2.5, 3);
+          textOut(ctx, lbl, W / 2, 247 + i * 62, `800 14px ${FONT_UI}`, tc);
+        });
+      } else if (S.state === 'scrapbook') {
+        drawScrapbook(ctx, false);
+      }
+
+      // Floating popups (only over active plaza, never obscuring Breaking News text!)
+      if (S.state === 'playing') {
+        for (const f of S.floaters) {
+          ctx.save(); ctx.globalAlpha = clamp(f.life / f.max, 0, 1);
+          panel(ctx, f.x - 86, f.y - 16, 172, 32, 16, f.col, 2.5);
+          textOut(ctx, f.txt, f.x, f.y, `800 14px ${FONT_UI}`, '#fff', 'center', C.ink, 2);
+          ctx.restore();
+        }
+      }
+      // Toasts
+      S.toasts.forEach((t, i) => {
+        const s = t.age < 0.3 ? 1 - Math.pow(1 - t.age / 0.3, 3) : (t.age > t.dur - 0.35 ? clamp((t.dur - t.age) / 0.35, 0, 1) : 1);
+        const tx = W - 360 + (1 - s) * 380, ty = 86 + i * 74;
+        panel(ctx, tx, ty, 342, 64, 18, 'rgba(255,253,246,0.97)', 2.5, 5);
+        ctx.fillStyle = t.col; ctx.beginPath(); ctx.arc(tx + 34, ty + 32, 18, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = C.ink; ctx.lineWidth = 2; ctx.stroke();
+        textOut(ctx, '★', tx + 34, ty + 33, `900 14px ${FONT_UI}`, '#fff');
+        textOut(ctx, t.title, tx + 64, ty + 32, `800 18px ${FONT_UI}`, C.ink, 'left');
+      });
+
+      if (S.flash > 0) {
+        ctx.fillStyle = `rgba(255,255,255,${S.flash * (S.settings.screenShake ? 0.85 : 0.25)})`;
+        ctx.fillRect(0, 0, W, H);
+      }
+    }
+
+    function advanceFlow() {
+      if (S.state === 'stageintro') { AudioSys.play('click', 1.1); S.state = 'playing'; syncWebControls(); }
+      else if (S.state === 'breaking') {
+        if (S.breaking && S.breaking.speaking) return;
+        S.breaking = null;
+        const st = curStage();
+        if (st.isEndless) { S.state = 'playing'; syncWebControls(); return; }
+        const cleared = st.mode === 'panic' ? S.panic <= 0 : S.hype >= st.goal;
+        if (cleared) {
+          if (S.chStats.bombs === 0 && S.chStats.boring === 0) unlockAch('untouchable_lens');
+          if (S.stageIdx < STAGES.length) {
+            if (S.stageIdx + 1 > S.settings.highestUnlocked) { S.settings.highestUnlocked = S.stageIdx + 1; persist(); }
+            S.state = 'stageclear'; AudioSys.play('actclear');
+          } else {
+            if (pressRating().pct >= 70) unlockAch('kindness_ambassador');
+            S.state = 'scrapbook'; S.scrapPage = 1; AudioSys.play('actclear', 1.15);
+          }
+        } else S.state = 'playing';
+        syncWebControls();
+      } else if (S.state === 'stageclear') loadStage(S.stageIdx + 1, false, true);
+      else if (S.state === 'demonetized') { if (S.isEndless) loadEndless(false); else loadStage(S.stageIdx, false, true); }
+    }
+
+    function handleClick(x, y) {
+      AudioSys.unlock();
+      if (S.state === 'title') {
+        if (x >= W - 200 && x <= W - 22 && y >= H - 54 && y <= H - 20) { S.badgesFrom = 'title'; S.state = 'badges'; AudioSys.play('click'); syncWebControls(); return; }
+        for (let i = 0; i < getMenuRects().length; i++) {
+          const it = getMenuRects()[i];
+          if (x >= it.x && x <= it.x + it.w && y >= it.y && y <= it.y + it.h) {
+            AudioSys.play('click', 1.1);
+            if (it.id === 'play') loadStage(1, true, true);
+            else if (it.id === 'chapters') { S.chaptersFrom = 'title'; S.state = 'chapters'; }
+            else if (it.id === 'settings') { S.settingsFrom = 'title'; S.state = 'settings'; }
+            else S.state = 'help';
+            syncWebControls(); return;
+          }
+        }
+        if (S.settings.highestUnlocked > 1 && x >= W / 2 - 150 && x <= W / 2 + 150 && y >= 558 && y <= 596) loadStage(S.settings.highestUnlocked, true, true);
+      } else if (S.state === 'chapters') {
+        const cw = 228, ch = 86, gx = 16, gy = 14, x0 = 130 + (1020 - (4 * cw + 3 * gx)) / 2, y0 = 134;
+        for (let i = 0; i < STAGES.length; i++) {
+          const rx = x0 + (i % 4) * (cw + gx), ry = y0 + Math.floor(i / 4) * (ch + gy);
+          if (x >= rx && x <= rx + cw && y >= ry && y <= ry + ch) {
+            if (i + 1 <= S.settings.highestUnlocked) loadStage(i + 1, true, true); else AudioSys.play('oof');
+            return;
+          }
+        }
+        if (x >= 190 && x <= 1090 && y >= 538 && y <= 600) { loadEndless(true); return; }
+        if (x >= W / 2 - 130 && x <= W / 2 + 130 && y >= 614 && y <= 658) { S.state = S.chaptersFrom; syncWebControls(); }
+      } else if (S.state === 'badges') {
+        if (x >= W / 2 - 130 && x <= W / 2 + 130 && y >= 584 && y <= 628) { S.state = S.badgesFrom; syncWebControls(); }
+      } else if (S.state === 'settings') {
+        const keys = ['muted', 'snapTips', 'previewBadge', 'screenShake'];
+        for (let i = 0; i < 4; i++) {
+          const ry = 220 + i * 68;
+          if (x >= W / 2 + 150 && x <= W / 2 + 258 && y >= ry && y <= ry + 38) {
+            S.settings[keys[i]] = !S.settings[keys[i]]; persist(); AudioSys.play('click'); return;
+          }
+        }
+        if (x >= W / 2 - 130 && x <= W / 2 + 130 && y >= 534 && y <= 580) { S.state = S.settingsFrom; syncWebControls(); }
+      } else if (S.state === 'help') {
+        if (x >= W / 2 - 130 && x <= W / 2 + 130 && y >= 576 && y <= 620) { S.state = 'title'; syncWebControls(); }
+      } else if (S.state === 'playing') {
+        if (!S.isTouchMode) takePhoto();
+      } else if (S.state === 'paused') {
+        for (let i = 0; i < 5; i++) {
+          if (x >= W / 2 - 160 && x <= W / 2 + 160 && y >= 222 + i * 62 && y <= 272 + i * 62) {
+            if (i === 0) S.state = 'playing';
+            else if (i === 1) { S.chaptersFrom = 'paused'; S.state = 'chapters'; }
+            else if (i === 2) { S.settingsFrom = 'paused'; S.state = 'settings'; }
+            else if (i === 3) { if (S.isEndless) loadEndless(false); else loadStage(1, true, true); }
+            else S.state = 'title';
+            AudioSys.play('click'); syncWebControls(); return;
+          }
+        }
+      } else if (S.state === 'scrapbook') {
+        if (y >= 632 && y <= 680) {
+          if (x >= 120 && x <= 300) S.scrapPage = 1;
+          else if (x >= 318 && x <= 498) S.scrapPage = 2;
+          else if (x >= 516 && x <= 764) exportScrapbookPNG();
+          else if (x >= 920 && x <= 1160) loadStage(1, true, true);
+        }
+      } else advanceFlow();
+    }
+
+    // ---- Pointer & Touch Events ----
+    let touchMoved = false;
+    canvas.addEventListener('pointermove', e => {
+      const pt = clientToVirtual(e.clientX, e.clientY);
+      if (e.pointerType === 'touch') {
+        S.isTouchMode = true;
+        S.mx = pt.x;
+        S.my = clamp(pt.y - 44, VF_H / 2 + 80, H - VF_H / 2 - 12); // Finger offset so thumb never covers subject!
+        touchMoved = true;
+        syncWebControls();
+      } else {
+        S.mx = pt.x; S.my = pt.y;
+        getMenuRects().forEach((it, i) => { if (S.state === 'title' && pt.x >= it.x && pt.x <= it.x + it.w && pt.y >= it.y && pt.y <= it.y + it.h) S.menuIdx = i; });
+      }
+    });
+
+    canvas.addEventListener('pointerdown', e => {
+      const pt = clientToVirtual(e.clientX, e.clientY);
+      if (e.pointerType === 'touch') {
+        S.isTouchMode = true;
+        touchMoved = false;
+        S.mx = pt.x;
+        S.my = S.state === 'playing' ? clamp(pt.y - 44, VF_H / 2 + 80, H - VF_H / 2 - 12) : pt.y;
+        syncWebControls();
+        if (S.state !== 'playing') handleClick(pt.x, pt.y);
+      } else {
+        S.mx = pt.x; S.my = pt.y;
+        handleClick(pt.x, pt.y);
+      }
+    });
+
+    snapBtn.addEventListener('click', e => {
+      e.stopPropagation();
+      AudioSys.unlock();
+      if (S.state === 'playing') takePhoto();
+    });
+
+    btnMute.addEventListener('click', () => { S.settings.muted = !S.settings.muted; persist(); });
+    btnPause.addEventListener('click', () => {
+      if (S.state === 'playing') S.state = 'paused';
+      else if (S.state === 'paused') S.state = 'playing';
+      AudioSys.play('click'); syncWebControls();
+    });
+
+    window.addEventListener('keydown', e => {
+      if (e.key === 'm' || e.key === 'M') { S.settings.muted = !S.settings.muted; persist(); }
+      else if (e.key === 'Escape') {
+        if (S.state === 'playing') S.state = 'paused';
+        else if (S.state === 'paused') S.state = 'playing';
+        else if (['chapters', 'badges', 'settings', 'help'].includes(S.state)) S.state = 'title';
+        syncWebControls();
+      } else if (e.key === ' ' || e.key === 'Enter') {
+        if (S.state === 'playing') { e.preventDefault(); takePhoto(); }
+        else if (['stageintro', 'breaking', 'stageclear', 'demonetized'].includes(S.state)) { e.preventDefault(); advanceFlow(); }
+      }
+    });
+
+    function frame(ts) {
+      const dt = Math.min((ts - lastTs) / 1000, 0.05);
+      lastTs = ts;
+      update(dt);
+      render();
+      requestAnimationFrame(frame);
+    }
+
+    initDecor();
+    loadSave();
+    loadStage(1, true, false);
+    S.state = 'title';
+    syncWebControls();
+    requestAnimationFrame(frame);
+  })();
+  </script>
+</body>
+</html>

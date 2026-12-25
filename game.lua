@@ -3,7 +3,7 @@
 -- A comedic, zero-asset editorial cartoon satire for LÖVE 11.5
 -- =============================================================================
 
-local LOCAL_VERSION = "1.1.3"
+local LOCAL_VERSION = "1.2.0"
 local UPDATE_BASE_URL = "https://raw.githubusercontent.com/Appypii/headline-hustle/main"
 
 -- Trim whitespace & UTF-8 BOM, then compare major.minor.patch as integers
@@ -620,6 +620,18 @@ local DATA = {
             },
             sub = "Frame a speech bubble or featured character.",
         },
+        umbrella = {
+            id = "umbrella", label = "UMBRELLA STYLE", tag = "RAINY DAY", color = C.blockie, hype = 30, panicDelta = -18,
+            headlines = {
+                "COZY FORECAST: Colorful umbrellas bloom across the town square in the drizzle!",
+                "RAINY REPORT: Puddle-jumping neighbors turn a wet afternoon into a parade!",
+                "STYLE WATCH: Polka-dot parasols officially defeat gloomy skies on Channel 4!",
+                "LIVE DRIZZLE: Citizens share dry space under bright umbrellas near the fountain!",
+                "WEATHER SPECIAL: Raindrops spark spontaneous smiles across every crosswalk!",
+                "FEEL-GOOD RAIN: Cozy afternoon shower slows the plaza down to a gentle stroll!",
+            },
+            sub = "Colorful umbrellas brighten the rainy plaza.",
+        },
         festival = {
             id = "festival", label = "ALL-STAR FINALE", tag = "LEGENDARY", color = C.gold, hype = 38,
             headlines = {
@@ -852,9 +864,13 @@ local S = {
 
     peeps = {}, specials = {}, pets = {}, mounds = {}, bombers = {}, bananaPeels = {},
     particles = {}, floaters = {}, confetti = {}, paperSpecks = {}, shrubs = {}, birds = {},
+    rainDrops = {}, puddles = {}, fireflies = {},
     ufo = nil, meteor = nil,
     murmurTimer = 0.5,
     lastCursorVisible = nil,
+    streak = 0,
+    weatherIdx = 1,
+    weatherTimer = 0,
 
     -- Silent auto-updater state
     updateState = "uptodate", -- "checking", "uptodate", "ready"
@@ -885,8 +901,23 @@ local S = {
         fullscreen = false,
         highestUnlocked = 1,
         endlessHigh = 0,
+        bestStreak = 0,
     },
 }
+
+local WEATHER_CYCLE = { "sunny", "sunset", "rain", "night" }
+local STAGE_WEATHER = {
+    [4] = "sunset", [9] = "sunset", [13] = "sunset",
+    [8] = "rain",   [10] = "rain",
+    [6] = "night",  [7] = "night",  [15] = "night", [16] = "night",
+}
+
+local function curWeather()
+    if S.isEndless then
+        return WEATHER_CYCLE[((S.weatherIdx - 1) % #WEATHER_CYCLE) + 1]
+    end
+    return STAGE_WEATHER[S.stageIdx] or "sunny"
+end
 
 local function getViewportTransform()
     local winW, winH = W, H
@@ -922,7 +953,7 @@ end
 local PRESS_KIND = {
     wholesome = true, music = true, burrito = true, alien = true,
     pets = true, truckfix = true, handshake = true, pinata = true,
-    festival = true, bust = true, vipslip = true, hero = true,
+    festival = true, bust = true, vipslip = true, hero = true, umbrella = true,
 }
 local PRESS_CHAOS = {
     drama = true, panic = true, sign = true, photobomb = true,
@@ -1064,6 +1095,7 @@ local function saveSettings()
         "fullscreen=" .. tostring(S.settings.fullscreen),
         "highestUnlocked=" .. tostring(S.settings.highestUnlocked),
         "endlessHigh=" .. tostring(math.floor(S.settings.endlessHigh or 0)),
+        "bestStreak=" .. tostring(math.floor(S.settings.bestStreak or 0)),
     }
     pcall(love.filesystem.write, "settings.txt", table.concat(lines, "\n"))
 end
@@ -1131,6 +1163,9 @@ local function loadSettings()
             elseif k == "endlessHigh" then
                 local n = tonumber(v)
                 if n then S.settings.endlessHigh = math.max(0, math.floor(n)) end
+            elseif k == "bestStreak" then
+                local n = tonumber(v)
+                if n then S.settings.bestStreak = math.max(0, math.floor(n)) end
             end
         end
     end
@@ -1164,6 +1199,24 @@ local function initBackdropDecor()
     for i = 1, 55 do
         S.confetti[#S.confetti + 1] = { x = rnd(0, W), y = rnd(0, H), vx = rnd(-25, 25), vy = rnd(35, 85), rot = rnd(0, 6.28), rspd = rnd(-4, 4), w = rnd(7, 13), h = rnd(4, 8), col = cols[rndi(1, #cols)] }
     end
+    S.rainDrops = {}
+    for i = 1, 78 do
+        S.rainDrops[#S.rainDrops + 1] = { x = rnd(0, W), y = rnd(0, H), spd = rnd(440, 620), len = rnd(14, 24) }
+    end
+    S.puddles = {
+        { x = 280, y = 472, r = 24, ph = 0.0 },
+        { x = 490, y = 602, r = 28, ph = 1.4 },
+        { x = 820, y = 456, r = 22, ph = 2.7 },
+        { x = 945, y = 590, r = 26, ph = 4.1 },
+    }
+    S.fireflies = {}
+    for i = 1, 24 do
+        S.fireflies[#S.fireflies + 1] = {
+            x = rnd(90, W - 90), y = rnd(190, 645),
+            vx = rnd(-16, 16), vy = rnd(-10, 10),
+            ph = rnd(0, 6.28), r = rnd(2.2, 3.8),
+        }
+    end
 end
 
 local function makePeep(tribe, x, y)
@@ -1173,7 +1226,7 @@ local function makePeep(tribe, x, y)
         speed = rnd(54, 78), facing = love.math.random() < 0.5 and 1 or -1,
         bobPhase = rnd(0, 6.28), blinkTimer = rnd(1.5, 4.5), blinkDur = 0,
         mood = "idle", moodTimer = 0, hatStyle = rndi(1, 3), hatColor = cols[rndi(1, #cols)],
-        outfit = rndi(1, 6), outfitColor = cols[rndi(1, #cols)],
+        outfit = rndi(1, 6), outfitColor = cols[rndi(1, #cols)], umbrellaColor = cols[rndi(1, #cols)],
         partner = nil, congaPrev = nil, waitTimer = rnd(0.4, 1.8),
         expression = "happy", squashX = 1, squashY = 1, propPhase = rnd(0, 6.28),
     }
@@ -1385,6 +1438,7 @@ local function loadStage(idx, resetAll, showIntro)
     S.crisisCalmed = false
     S.timer = st.timer
     S.chStats = { bombs = 0, boring = 0 }
+    S.streak = 0
     S.activeTrend = nil; S.lastTrend = nil; S.trendTimer = 0
     S.directorTimer = 1.8
     -- 10-second hint delay: DO NOT show "SNAP HERE!" at stage start!
@@ -1428,6 +1482,7 @@ local function loadEndlessSandbox(showIntro)
     S.crisisCalmed = false
     S.timer = 9999
     S.chStats = { bombs = 0, boring = 0 }
+    S.streak = 0; S.weatherIdx = 1; S.weatherTimer = 0
     S.activeTrend = nil; S.lastTrend = nil; S.trendTimer = 0
     S.directorTimer = 1.6
     S.idleTime = 0; S.tipActive = false
@@ -1686,6 +1741,19 @@ local function drawPeep(p)
         drawIceCream(-22, -22 + math.sin(S.t * 10) * 10, -1, false)
         drawIceCream(22, -22 - math.sin(S.t * 10) * 10, 1, false)
     end
+
+    -- Colorful cartoon umbrella during Cozy Rain Shower!
+    if curWeather() == "rain" and p.mood ~= "sign" then
+        local ux, uy = 6 * dir, -28
+        setColor(C.ink); love.graphics.setLineWidth(2.6)
+        love.graphics.line(18 * dir, 0, ux, uy)
+        local uCol = p.umbrellaColor or C.blockie
+        setColor(uCol); love.graphics.arc("fill", "pie", ux, uy + 2, 24, math.pi, math.pi * 2)
+        setColor({ 1, 1, 1 }, 0.32); love.graphics.arc("fill", "pie", ux - 6, uy + 2, 16, math.pi + 0.15, math.pi + 1.0)
+        setColor(C.ink); love.graphics.setLineWidth(2.4); love.graphics.arc("line", "open", ux, uy + 2, 24, math.pi, math.pi * 2)
+        love.graphics.line(ux - 24, uy + 2, ux + 24, uy + 2)
+        love.graphics.circle("fill", ux, uy - 22, 2.5)
+    end
     love.graphics.pop()
 
     local by = p.y - hop - 48
@@ -1828,10 +1896,29 @@ end
 
 local function drawPlazaEnvironment(includeJumbotron)
     local st = curStage()
-    local bg = (st.hasUFO and C.paperUfo) or ((st.mode == "panic" and not S.crisisCalmed) and C.paperAlert or C.paper)
+    local weather = curWeather()
+    local bg
+    if weather == "night" then bg = { 0.17, 0.20, 0.34 }
+    elseif weather == "sunset" then bg = { 0.976, 0.835, 0.655 } -- #f9d5a7 Golden Sunset
+    elseif weather == "rain" then bg = { 0.82, 0.87, 0.91 }
+    else bg = (st.hasUFO and C.paperUfo) or ((st.mode == "panic" and not S.crisisCalmed) and C.paperAlert or C.paper) end
     setColor(bg); love.graphics.rectangle("fill", 0, 0, W, H)
 
-    for _, sp in ipairs(S.paperSpecks) do setColor(C.ink, sp.a); love.graphics.circle("fill", sp.x, sp.y, sp.r) end
+    -- Twinkling stars & golden sunset glow
+    if weather == "night" then
+        for i = 1, 34 do
+            local sx = ((i * 197 + 43) % (W - 40)) + 20
+            local sy = ((i * 89 + 17) % 210) + 12
+            local tw = 0.45 + 0.55 * math.sin(S.t * (1.8 + (i % 5) * 0.4) + i)
+            setColor({ 1, 0.96, 0.78 }, tw)
+            love.graphics.circle("fill", sx, sy, (i % 3 == 0) and 2.4 or 1.5)
+        end
+    elseif weather == "sunset" then
+        setColor({ 1, 0.78, 0.40 }, 0.22); love.graphics.circle("fill", 180, 130, 145)
+        setColor({ 1, 0.90, 0.62 }, 0.28); love.graphics.circle("fill", 180, 130, 86)
+    end
+
+    for _, sp in ipairs(S.paperSpecks) do setColor(weather == "night" and { 1, 1, 1 } or C.ink, sp.a); love.graphics.circle("fill", sp.x, sp.y, sp.r) end
 
     if st.isFestival or st.isFinale or S.crisisCalmed then
         local bCols = { C.newsRed, C.newsYellow, C.mint, C.blockie, C.pink }
@@ -1843,31 +1930,51 @@ local function drawPlazaEnvironment(includeJumbotron)
         end
     end
 
-    drawPanel(PLAZA.x1 - 22, PLAZA.y1 - 22, (PLAZA.x2 - PLAZA.x1) + 44, (PLAZA.y2 - PLAZA.y1) + 44, 24, C.plazaTile, 3.5)
+    local tileCol = (weather == "night") and { 0.44, 0.47, 0.60 } or ((weather == "sunset") and { 0.97, 0.87, 0.73 } or ((weather == "rain") and { 0.80, 0.84, 0.87 } or C.plazaTile))
+    local tileAlt = (weather == "night") and { 0.39, 0.42, 0.55 } or ((weather == "sunset") and { 0.93, 0.80, 0.64 } or ((weather == "rain") and { 0.74, 0.79, 0.83 } or C.plazaAlt))
+    drawPanel(PLAZA.x1 - 22, PLAZA.y1 - 22, (PLAZA.x2 - PLAZA.x1) + 44, (PLAZA.y2 - PLAZA.y1) + 44, 24, tileCol, 3.5)
     for gy = PLAZA.y1 - 10, PLAZA.y2 - 20, 66 do
         for gx = PLAZA.x1 - 10, PLAZA.x2 - 20, 108 do
             if (math.floor(gx / 108) + math.floor(gy / 66)) % 2 == 0 then
-                setColor(C.plazaAlt, 0.7); love.graphics.rectangle("fill", gx + 4, gy + 4, 100, 58, 8, 8)
+                setColor(tileAlt, 0.7); love.graphics.rectangle("fill", gx + 4, gy + 4, 100, 58, 8, 8)
             end
         end
     end
-    setColor(C.paperDark); love.graphics.setLineWidth(5); love.graphics.ellipse("line", W / 2, 502, 210, 82)
+    setColor(weather == "night" and { 0.30, 0.33, 0.46 } or C.paperDark); love.graphics.setLineWidth(5); love.graphics.ellipse("line", W / 2, 502, 210, 82)
 
-    -- Park Benches flanking the plaza
+    -- Cozy Rain puddle ripples on the plaza stones
+    if weather == "rain" then
+        for _, pd in ipairs(S.puddles) do
+            setColor({ 0.48, 0.72, 0.88 }, 0.38)
+            love.graphics.ellipse("fill", pd.x, pd.y, pd.r, pd.r * 0.42)
+            local rip = ((S.t * 22 + pd.ph * 12) % pd.r)
+            setColor({ 1, 1, 1 }, 0.55 * (1 - rip / pd.r))
+            love.graphics.setLineWidth(1.6)
+            love.graphics.ellipse("line", pd.x, pd.y, rip, rip * 0.42)
+        end
+    end
+
+    -- Park Benches flanking the plaza (with long sunset shadows!)
     for _, bx in ipairs({ 136, (st.hasBank or st.hasNewsVan) and 904 or 1064 }) do
-        setColor(C.shadow); love.graphics.ellipse("fill", bx + 40, 520, 44, 10)
+        local shOff = (weather == "sunset") and 22 or 0
+        setColor(C.shadow); love.graphics.ellipse("fill", bx + 40 + shOff, 520, 44 + (weather == "sunset" and 20 or 0), 10)
         drawPanel(bx, 476, 80, 15, 5, C.wood, 2.6)
         drawPanel(bx - 4, 493, 88, 13, 5, C.woodSh, 2.6)
         setColor(C.ink); love.graphics.setLineWidth(3.5)
         love.graphics.line(bx + 8, 506, bx + 8, 518); love.graphics.line(bx + 72, 506, bx + 72, 518)
     end
 
-    -- Classic Street Lampposts with warm glowing lanterns
+    -- Classic Street Lampposts (big warm glowing halos at Night!)
     for _, lx in ipairs({ 332, 948 }) do
         setColor(C.shadow); love.graphics.ellipse("fill", lx, 344, 14, 5)
         setColor(C.ink); love.graphics.setLineWidth(4.5); love.graphics.line(lx, 342, lx, 250)
-        setColor(C.newsYellow, 0.24 + 0.06 * math.sin(S.t * 3 + lx))
-        love.graphics.circle("fill", lx, 244, 24)
+        local haloR = (weather == "night") and 62 or 24
+        local haloA = (weather == "night") and 0.28 or 0.24
+        setColor(C.newsYellow, haloA + 0.06 * math.sin(S.t * 3 + lx))
+        love.graphics.circle("fill", lx, 244, haloR)
+        if weather == "night" then
+            setColor({ 1, 0.90, 0.46 }, 0.14); love.graphics.circle("fill", lx, 244, 112)
+        end
         drawPanel(lx - 10, 232, 20, 22, 6, C.newsYellow, 2.4)
         setColor(C.ink); love.graphics.rectangle("fill", lx - 13, 228, 26, 6, 2, 2)
     end
@@ -2151,6 +2258,11 @@ local function evaluateViewfinder(vx, vy)
     for _, id in ipairs({ "hat", "conga", "drama", "wholesome", "music", "tinfoil", "hero", "capetrip", "juggle" }) do
         if scores[id] > bestVal then bestVal = scores[id]; bestId = id end
     end
+    if bestId == "boring" and curWeather() == "rain" then
+        for _, p in ipairs(S.peeps) do
+            if p.x >= x1 and p.x <= x2 and p.y >= y1 and p.y <= y2 then return "umbrella" end
+        end
+    end
     return bestId
 end
 
@@ -2205,6 +2317,24 @@ local function takePhoto()
 
     local delta = (st.mode == "panic") and (tr.panicDelta or 0) or tr.hype
     local isGood = (st.mode == "panic") and (delta < 0) or (delta > 0)
+    local isCleanViral = isGood and kind ~= "boring" and kind ~= "stale" and kind ~= "photobomb"
+    local streakMult = 1.0
+    local streakLost = false
+    if isCleanViral then
+        S.streak = S.streak + 1
+        if S.streak > (S.settings.bestStreak or 0) then
+            S.settings.bestStreak = S.streak
+            saveSettings()
+        end
+        if S.streak >= 6 then streakMult = 2.0
+        elseif S.streak >= 3 then streakMult = 1.5 end
+        if st.mode ~= "panic" and delta > 0 then
+            delta = math.floor(delta * streakMult + 0.5)
+        end
+    else
+        if S.streak >= 3 then streakLost = true end
+        S.streak = 0
+    end
     local appliedDelta = delta
 
     if st.mode == "panic" then
@@ -2260,6 +2390,13 @@ local function takePhoto()
         fTxt = tr.label .. "  " .. appliedDelta
     end
     local fCol = isGood and C.mint or C.newsRed
+    if streakLost then
+        S.floaters[#S.floaters + 1] = {
+            x = clamp(S.vx, 120, W - 120),
+            y = clamp(S.vy - VF_H * 0.5 - 42, 98, H - 90),
+            text = "STREAK LOST", col = C.orange, life = 1.45, maxLife = 1.45,
+        }
+    end
     S.floaters[#S.floaters + 1] = {
         x = clamp(S.vx, 120, W - 120),
         y = clamp(S.vy - VF_H * 0.5 - 12, 118, H - 64),
@@ -2273,7 +2410,7 @@ local function takePhoto()
 
     S.breaking = {
         canvas = canvas, headline = headline, label = tr.label, tag = tr.tag,
-        trendId = kind, note = editorialNote(kind, S.stageIdx),
+        trendId = kind, note = editorialNote(kind, S.stageIdx), streak = S.streak,
         color = tr.color, sub = tr.sub, delta = appliedDelta, isPanic = (st.mode == "panic"),
         totalChars = totalChars, shownChars = 1, elapsed = 0, duration = speakDur,
         speaking = true, mumTimer = 0.04, mouthOpen = 0, urgent = isUrgent,
@@ -2354,6 +2491,32 @@ function love.update(dt)
     end
 
     local st = curStage()
+    -- Rotate weather moods every 28s in Endless Plaza Sandbox
+    if st.isEndless and S.state == "playing" then
+        S.weatherTimer = S.weatherTimer + dt
+        if S.weatherTimer >= 28 then
+            S.weatherTimer = 0
+            S.weatherIdx = (S.weatherIdx % #WEATHER_CYCLE) + 1
+        end
+    end
+    local weather = curWeather()
+    if weather == "rain" then
+        for _, rd in ipairs(S.rainDrops) do
+            rd.x = rd.x - rd.spd * 0.24 * dt
+            rd.y = rd.y + rd.spd * dt
+            if rd.y > H + 20 or rd.x < -30 then
+                rd.x = rnd(0, W + 220)
+                rd.y = rnd(-60, -10)
+            end
+        end
+    elseif weather == "night" then
+        for _, ff in ipairs(S.fireflies) do
+            ff.x = ff.x + ff.vx * dt + math.sin(S.t * 1.4 + ff.ph) * 14 * dt
+            ff.y = clamp(ff.y + ff.vy * dt + math.cos(S.t * 1.6 + ff.ph) * 10 * dt, 180, 650)
+            if ff.x < 70 or ff.x > W - 70 then ff.vx = -ff.vx end
+            if ff.y <= 185 or ff.y >= 645 then ff.vy = -ff.vy end
+        end
+    end
     if st.isFestival or st.isFinale or S.crisisCalmed then
         for _, cf in ipairs(S.confetti) do
             cf.x = (cf.x + cf.vx * dt + math.sin(S.t * 2 + cf.rot) * 20 * dt) % W
@@ -2386,6 +2549,9 @@ function love.update(dt)
             if b.mumTimer <= 0 then
                 b.mumTimer = b.urgent and rnd(0.11, 0.145) or rnd(0.125, 0.165)
                 local basePitch = b.urgent and rnd(0.82, 1.02) or rnd(1.00, 1.24)
+                -- Extra energetic pitch inflection during active Viral / Front Page streaks!
+                if (b.streak or 0) >= 6 then basePitch = basePitch * 1.18
+                elseif (b.streak or 0) >= 3 then basePitch = basePitch * 1.10 end
                 -- Slight upward/downward inflection near end of sentence!
                 if prog > 0.85 then
                     local lastCh = b.headline:sub(-1)
@@ -2668,6 +2834,21 @@ local function drawHUD()
 
     drawGlassPill(1196, 15, 68, 44, 22, C.gold, 0.95, 3)
     drawOutlinedText("ESC", S.fonts.pill14, 1196, 27, 68, "center", C.ink)
+
+    -- Glowing frosted "2x / 3x" Viral Streak pill floating right beneath top HUD!
+    if (S.streak or 0) >= 3 and S.state == "playing" then
+        local is3x = (S.streak >= 6)
+        local sCol = is3x and C.violet or C.orange
+        local sTxt = is3x
+            and string.format("3x FRONT PAGE STREAK  •  %d IN A ROW  •  x2.0 HYPE", S.streak)
+            or  string.format("2x VIRAL STREAK  •  %d IN A ROW  •  x1.5 HYPE", S.streak)
+        local sw = S.fonts.tiny13:getWidth(sTxt) + 46
+        local sx, sy = W / 2 - sw / 2, 82
+        local glow = 0.25 + 0.14 * math.sin(S.t * 6)
+        setColor(sCol, glow); love.graphics.rectangle("fill", sx - 4, sy - 3, sw + 8, 36, 18, 18)
+        drawGlassPill(sx, sy, sw, 30, 15, sCol, 0.96, 3, C.ink)
+        drawOutlinedText(sTxt, S.fonts.tiny13, sx, sy + 7, sw, "center", { 1, 1, 1 }, C.ink, 1)
+    end
 end
 
 local function drawViewfinder()
@@ -3131,7 +3312,7 @@ local function drawChaptersOverlay()
     local eHov = (S.mx >= ex and S.mx <= ex + ew and S.my >= ey and S.my <= ey + eh)
     drawGlassPill(ex, ey, ew, eh, 31, eHov and C.mint or C.newsYellow, 0.98, eHov and 5 or 3, C.ink)
     drawOutlinedText("ENDLESS PLAZA SANDBOX", S.fonts.title28, ex + 26, ey + 14, 480, "left", eHov and { 1, 1, 1 } or C.ink, eHov and C.ink or nil, eHov and 1.5 or 0)
-    local bestTxt = string.format("ALL EVENTS  •  NO TIMER  •  BEST %d HYPE", math.floor(S.settings.endlessHigh or 0))
+    local bestTxt = string.format("NO TIMER  •  BEST %d HYPE  •  STREAK %d", math.floor(S.settings.endlessHigh or 0), math.floor(S.settings.bestStreak or 0))
     drawTracked(bestTxt, S.fonts.tiny13, ex + ew - 390, ey + 23, 360, "right", eHov and { 1, 1, 1 } or C.ink, 0.7)
 
     local bx, by, bw, bh = W / 2 - 130, py + 572, 260, 44
@@ -3317,7 +3498,7 @@ local function drawStageIntro()
     end
 
     local gTxt = st.isEndless
-        and string.format("NO TIMER   /   BEST SCORE: %d HYPE", math.floor(S.settings.endlessHigh or 0))
+        and string.format("NO TIMER   /   BEST: %d HYPE   /   BEST STREAK: %d", math.floor(S.settings.endlessHigh or 0), math.floor(S.settings.bestStreak or 0))
         or ((st.mode == "panic") and string.format("CALM PANIC: 100%% TO 0%%   /   %d SECONDS", st.timer) or string.format("TARGET: %d HYPE   /   %d SECONDS", st.goal, st.timer))
     drawGlassPill(px + 140, py + 344, pw - 280, 44, 22, C.newsYellow, 0.95, 3, C.ink)
     drawTracked(gTxt, S.fonts.pill14, px + 140, py + 357, pw - 280, "center", C.ink, 0.6)
@@ -3362,15 +3543,15 @@ local function drawPauseOverlay()
     drawTracked(Audio.muted and "AUDIO MUTED (M)" or "PRESS M TO MUTE AUDIO", S.fonts.tiny13, px, py + 416, pw, "center", { 0.4, 0.38, 0.35 }, 0.8)
 end
 
-local function drawScrapbookOverlay()
+local function drawScrapbookOverlay(forExport)
     setColor({ 0.88, 0.84, 0.76 }); love.graphics.rectangle("fill", 0, 0, W, H)
     love.graphics.setLineWidth(10); setColor(C.wood); love.graphics.rectangle("line", 10, 10, W - 20, H - 20, 18, 18)
     love.graphics.setLineWidth(2.5); setColor(C.ink); love.graphics.rectangle("line", 10, 10, W - 20, H - 20, 18, 18)
 
-    drawGlassPill(W / 2 - 420, 22, 840, 72, 22, C.newsYellow, 0.97, 5, C.ink)
-    drawOutlinedText("HEADLINE HUSTLE — HALL OF FAME", S.fonts.title28, W / 2 - 420, 30, 840, "center", C.newsRed, C.ink, 1.5)
+    drawGlassPill(W / 2 - 440, 22, 880, 72, 22, C.newsYellow, 0.97, 5, C.ink)
+    drawOutlinedText("HEADLINE HUSTLE — HALL OF FAME", S.fonts.title28, W / 2 - 440, 30, 880, "center", C.newsRed, C.ink, 1.5)
     local pRange = (S.scrapPage == 1) and "CHAPTERS 1 TO 8" or "CHAPTERS 9 TO 16"
-    drawTracked(string.format("%s   /   %d TOTAL SNAPS   /   HOVER TO ZOOM", pRange, S.photosTaken), S.fonts.tiny13, W / 2 - 400, 68, 800, "center", C.ink, 1.0)
+    drawTracked(string.format("%s   /   %d TOTAL SNAPS   /   BEST STREAK: %d", pRange, S.photosTaken, math.floor(S.settings.bestStreak or 0)), S.fonts.tiny13, W / 2 - 420, 68, 840, "center", C.ink, 1.0)
 
     local cw, ch, gapX, gapY = 238, 198, 34, 20
     local x0 = (W - (4 * cw + 3 * gapX)) / 2
@@ -3411,7 +3592,7 @@ local function drawScrapbookOverlay()
             drawSlot(chIdx, x0 + col * (cw + gapX) + cw / 2, y0 + row * (ch + gapY) + ch / 2, 1.0)
         end
     end
-    if S.hoverPolaroid then drawSlot(S.hoverPolaroid.chIdx, S.hoverPolaroid.cx, S.hoverPolaroid.cy - 8, 1.22) end
+    if S.hoverPolaroid and not forExport then drawSlot(S.hoverPolaroid.chIdx, S.hoverPolaroid.cx, S.hoverPolaroid.cy - 8, 1.22) end
 
     -- Editorial takeaway quote + subtle "Kindness vs. Chaos" Press Rating tally
     local tx, ty, tw, th = 113, 540, 1054, 74
@@ -3433,9 +3614,40 @@ local function drawScrapbookOverlay()
     love.graphics.setFont(S.fonts.tiny13); setColor(C.ink, 0.78)
     love.graphics.printf(string.format("Kindness %d   /   Chaos %d   (%d%%)", pr.kind, pr.chaos, pr.pct), tx + 754, ty + 56, 276, "left")
 
-    drawGlassPill(160, 632, 220, 48, 24, C.blockie, 0.96, 3); drawOutlinedText("PREV PAGE", S.fonts.pill14, 160, 648, 220, "center", { 1, 1, 1 }, C.ink, 1)
-    drawGlassPill(410, 632, 220, 48, 24, C.blockie, 0.96, 3); drawOutlinedText("NEXT PAGE", S.fonts.pill14, 410, 648, 220, "center", { 1, 1, 1 }, C.ink, 1)
-    drawGlassPill(860, 632, 260, 48, 24, C.mint, 0.96, 3); drawOutlinedText("PLAY AGAIN  (R)", S.fonts.pill14, 860, 648, 260, "center", { 1, 1, 1 }, C.ink, 1)
+    if not forExport then
+        drawGlassPill(120, 632, 180, 48, 24, C.blockie, 0.96, 3); drawOutlinedText("PREV PAGE", S.fonts.pill14, 120, 648, 180, "center", { 1, 1, 1 }, C.ink, 1)
+        drawGlassPill(318, 632, 180, 48, 24, C.blockie, 0.96, 3); drawOutlinedText("NEXT PAGE", S.fonts.pill14, 318, 648, 180, "center", { 1, 1, 1 }, C.ink, 1)
+        drawGlassPill(516, 632, 248, 48, 24, C.newsYellow, 0.98, 3, C.ink); drawOutlinedText("Save Scrapbook PNG", S.fonts.pill14, 516, 648, 248, "center", C.ink)
+        drawGlassPill(920, 632, 240, 48, 24, C.mint, 0.96, 3); drawOutlinedText("PLAY AGAIN  (R)", S.fonts.pill14, 920, 648, 240, "center", { 1, 1, 1 }, C.ink, 1)
+    end
+end
+
+local function exportScrapbookPNG(skipOpen)
+    local ok, canvas = pcall(love.graphics.newCanvas, W, H)
+    if not ok or not canvas then return nil end
+    love.graphics.push("all")
+    love.graphics.setScissor()
+    love.graphics.origin()
+    love.graphics.setCanvas(canvas)
+    drawScrapbookOverlay(true)
+    love.graphics.pop()
+    love.graphics.setCanvas()
+    local fname = string.format("HeadlineHustle_Scrapbook_%d.png", os.time())
+    local fd = canvas:newImageData():encode("png")
+    local wrote = love.filesystem.write(fname, fd:getString())
+    pcall(canvas.release, canvas)
+    if wrote then
+        Audio.play("actclear", 1.18, 0.45)
+        S.toasts[#S.toasts + 1] = {
+            id = "export_png", title = "Saved Scrapbook PNG!", desc = fname,
+            col = C.mint, icon = "cam", age = 0, duration = 3.8,
+        }
+        if not skipOpen and love.system and love.system.openURL then
+            pcall(love.system.openURL, "file://" .. love.filesystem.getSaveDirectory())
+        end
+        return fname
+    end
+    return nil
 end
 
 -- =============================================================================
@@ -3497,6 +3709,20 @@ function love.draw()
 
     love.graphics.push(); love.graphics.translate(S.shakeX, S.shakeY)
     drawPlazaEnvironment(true); drawCrowdEntities()
+    local weather = curWeather()
+    if weather == "rain" then
+        setColor({ 0.76, 0.88, 0.98 }, 0.42)
+        love.graphics.setLineWidth(1.8)
+        for _, rd in ipairs(S.rainDrops) do
+            love.graphics.line(rd.x, rd.y, rd.x - rd.len * 0.24, rd.y + rd.len)
+        end
+    elseif weather == "night" then
+        for _, ff in ipairs(S.fireflies) do
+            local gl = 0.45 + 0.55 * math.sin(S.t * 3.8 + ff.ph)
+            setColor({ 1, 0.90, 0.36 }, 0.24 * gl); love.graphics.circle("fill", ff.x, ff.y, ff.r * 3.4)
+            setColor({ 1, 0.97, 0.66 }, 0.88 * gl); love.graphics.circle("fill", ff.x, ff.y, ff.r)
+        end
+    end
     local st = curStage()
     if st.isFestival or st.isFinale or S.crisisCalmed then
         for _, cf in ipairs(S.confetti) do
@@ -3706,9 +3932,10 @@ function love.mousepressed(x, y, btn)
         takePhoto()
     elseif S.state == "scrapbook" then
         if y >= 630 and y <= 682 then
-            if x >= 160 and x <= 380 then S.scrapPage = 1; Audio.play("click", 1.0)
-            elseif x >= 410 and x <= 630 then S.scrapPage = 2; Audio.play("click", 1.08)
-            elseif x >= 860 and x <= 1120 then startNewRun() end
+            if x >= 120 and x <= 300 then S.scrapPage = 1; Audio.play("click", 1.0)
+            elseif x >= 318 and x <= 498 then S.scrapPage = 2; Audio.play("click", 1.08)
+            elseif x >= 516 and x <= 764 then exportScrapbookPNG()
+            elseif x >= 920 and x <= 1160 then startNewRun() end
         end
     elseif S.state == "paused" then
         local px, py, pw = W / 2 - 220, 128, 440
