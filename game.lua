@@ -3,7 +3,7 @@
 -- A comedic, zero-asset editorial cartoon satire for LÖVE 11.5
 -- =============================================================================
 
-local LOCAL_VERSION = "1.1.0"
+local LOCAL_VERSION = "1.1.1"
 local UPDATE_BASE_URL = "https://raw.githubusercontent.com/Appypii/headline-hustle/main"
 
 -- Strict numeric semver parser (ignores HTML/error payloads from curl)
@@ -2898,17 +2898,85 @@ local function getMenuRects()
     }
 end
 
+local function drawMenuLogoEmblem(cx, cy, t)
+    love.graphics.push()
+    love.graphics.translate(cx, cy)
+    local bob = math.sin(t * 2.4) * 2.2
+    love.graphics.translate(0, bob)
+
+    -- Soft sparkle accents flanking the emblem
+    local function spark(sx, sy, r, col)
+        setColor(col)
+        love.graphics.polygon("fill", sx, sy - r, sx + r * 0.28, sy - r * 0.28, sx + r, sy, sx + r * 0.28, sy + r * 0.28,
+            sx, sy + r, sx - r * 0.28, sy + r * 0.28, sx - r, sy, sx - r * 0.28, sy - r * 0.28)
+    end
+    spark(-64, -8, 8 + math.sin(t * 4.2) * 1.5, C.newsYellow)
+    spark(64, -14, 7 + math.cos(t * 4.0) * 1.5, C.newsRed)
+
+    -- Left/back tilted mini Jumbotron TV frame with rabbit-ear antennas!
+    love.graphics.push()
+    love.graphics.translate(-22, -4)
+    love.graphics.rotate(-0.14)
+    love.graphics.setLineWidth(2.6); setColor(C.ink)
+    love.graphics.line(-10, -20, -20, -34)
+    love.graphics.line(6, -20, 14, -33)
+    setColor(C.newsRed); love.graphics.circle("fill", -20, -34, 3)
+    setColor(C.newsYellow); love.graphics.circle("fill", 14, -33, 3)
+    drawPanel(-26, -20, 52, 36, 7, C.bezel, 2.5, 4)
+    setColor(C.screenBg); love.graphics.rectangle("fill", -20, -14, 40, 24, 4, 4)
+    setColor(C.newsYellow, 0.92); love.graphics.rectangle("fill", -17, -11, 34, 18, 3, 3)
+    setColor(C.newsRed); love.graphics.rectangle("fill", -17, -11, 18, 8, 2, 2)
+    setColor({ 1, 1, 1 }); love.graphics.rectangle("fill", -14, -8, 4, 2)
+    setColor(C.ink, 0.72); love.graphics.rectangle("fill", -14, 0, 26, 3, 1.5, 1.5)
+    love.graphics.pop()
+
+    -- Front/right bold Cartoon Camera overlapping the Jumbotron!
+    love.graphics.push()
+    love.graphics.translate(16, 4)
+    love.graphics.rotate(0.06)
+    -- Shadow
+    setColor(C.ink, 0.22); love.graphics.rectangle("fill", -29, -15, 62, 42, 10, 10)
+    -- Viewfinder hump & mint shutter button
+    drawPanel(-13, -27, 26, 14, 5, C.newsRed, 2.5)
+    drawPanel(-24, -22, 11, 7, 3, C.mint, 2.2)
+    -- Warm cream camera body + racing stripe
+    drawPanel(-31, -18, 62, 42, 10, C.paper, 2.8)
+    setColor(C.paperDark); love.graphics.rectangle("fill", -29, 10, 58, 12, 4, 4)
+    setColor(C.newsRed); love.graphics.rectangle("fill", -29, -12, 58, 7)
+    setColor(C.ink); love.graphics.rectangle("fill", -29, -5, 58, 2.5)
+    -- Blinking REC dot
+    if math.floor(t * 2.8) % 2 == 0 then
+        setColor(C.newsRed, 0.35); love.graphics.circle("fill", 21, -9, 6.5)
+    end
+    setColor(C.newsRed); love.graphics.circle("fill", 21, -9, 4)
+    setColor(C.ink); love.graphics.setLineWidth(1.5); love.graphics.circle("line", 21, -9, 4)
+    -- Flash chip
+    setColor({ 1, 0.96, 0.72 }); love.graphics.rectangle("fill", -25, -1, 10, 7, 2, 2)
+    setColor(C.ink); love.graphics.setLineWidth(1.6); love.graphics.rectangle("line", -25, -1, 10, 7, 2, 2)
+    -- Big expressive camera lens
+    setColor(C.silver); love.graphics.circle("fill", 0, 5, 16)
+    setColor(C.ink); love.graphics.setLineWidth(2.6); love.graphics.circle("line", 0, 5, 16)
+    setColor(C.bezel); love.graphics.circle("fill", 0, 5, 11.5)
+    setColor(C.blockie); love.graphics.circle("fill", 0, 5, 8.5)
+    setColor(C.ink, 0.85); love.graphics.circle("fill", 0, 5, 4)
+    setColor({ 1, 1, 1 }, 0.95); love.graphics.circle("fill", -3.2, 1.8, 2.8)
+    love.graphics.pop()
+
+    love.graphics.pop()
+end
+
 local function drawTitleScreen()
     -- Subtle frosted veil so wandering Roundies & Blockies remain alive underneath!
     setColor(C.paper, 0.34); love.graphics.rectangle("fill", 0, 0, W, H)
 
-    -- Bold editorial masthead card
-    local cx, cy, cw, ch = W / 2 - 360, 62, 720, 206
+    -- Bold editorial masthead card (room at top edge for Camera + Jumbotron logo emblem!)
+    local cx, cy, cw, ch = W / 2 - 360, 78, 720, 198
     drawGlassPill(cx, cy, cw, ch, 30, { 0.99, 0.98, 0.95 }, 0.92, 10, C.ink)
-    drawGlassPill(W / 2 - 134, cy + 22, 268, 28, 14, C.newsRed, 0.96, 2)
-    drawTracked("16-CHAPTER STORY CAMPAIGN", S.fonts.tiny13, W / 2 - 134, cy + 28, 268, "center", { 1, 1, 1 }, 1.1)
-    local bob = math.sin(S.t * 2.2) * 2.5
-    drawTracked("HEADLINE HUSTLE", S.fonts.display64, cx, cy + 62 + bob, cw, "center", C.ink, 1.4, { C.ink[1], C.ink[2], C.ink[3], 0.14 }, 3)
+    drawMenuLogoEmblem(W / 2, cy - 10, S.t)
+    drawGlassPill(W / 2 - 134, cy + 32, 268, 26, 13, C.newsRed, 0.96, 2)
+    drawTracked("16-CHAPTER STORY CAMPAIGN", S.fonts.tiny13, W / 2 - 134, cy + 37, 268, "center", { 1, 1, 1 }, 1.1)
+    local bob = math.sin(S.t * 2.2) * 2.2
+    drawTracked("HEADLINE HUSTLE", S.fonts.display64, cx, cy + 68 + bob, cw, "center", C.ink, 1.4, { C.ink[1], C.ink[2], C.ink[3], 0.14 }, 3)
     drawOutlinedText("Snap the chaos. Shape the town.", S.fonts.med20, cx + 40, cy + 148, cw - 80, "center", C.newsRed)
 
     -- 4 large clickable frosted pill buttons (hover + keyboard highlight!)
