@@ -3,7 +3,7 @@
 -- A comedic, zero-asset editorial cartoon satire for LÖVE 11.5
 -- =============================================================================
 
-local LOCAL_VERSION = "1.0.0"
+local LOCAL_VERSION = "1.1.0"
 local UPDATE_BASE_URL = "https://githubusercontent.com" -- Point to your published GitHub Pages / raw folder URL
 
 -- Strict numeric semver parser (ignores HTML/error payloads from curl)
@@ -227,6 +227,28 @@ end
 -- 2. GAME DATA: 16-STAGE STORY CAMPAIGN & TRENDS
 -- =============================================================================
 local DATA = {
+    -- Endless Plaza Sandbox mode (all events mixed, no timer, persistent high hype)
+    endlessStage = {
+        id = 0, name = "ENDLESS PLAZA SANDBOX", sub = "All Events  •  No Timer",
+        intro = "Every trend, bandit, UFO, stray pet, and rival news van converges in one live plaza. Chase your all-time high Hype score!",
+        lesson = "Sandbox Mode: Experiment with every headline and see what kind of culture your lens creates.",
+        timer = 9999, startHype = 55, drain = 2.4, goal = 500, bombers = 2, folx = 26,
+        mode = "hype", music = "dance", accent = C.gold,
+        hasBank = true, hasUFO = true, hasPets = true, hasNewsVan = true, isEndless = true,
+    },
+
+    -- 8 Secret Press Achievements & Badges (saved in achievements.txt)
+    achievements = {
+        { id = "first_scoop",         title = "First Scoop",         desc = "Publish your very first Breaking News broadcast.",                col = C.mint,    icon = "cam" },
+        { id = "candy_scoop",         title = "Candy-Bank Scoop",    desc = "Catch a Candy-Bank Bandit red-handed with a $ sack.",             col = C.orange,  icon = "bag" },
+        { id = "fact_checker",        title = "Fact-Checker",        desc = "Calm the President's Nuclear Burrito panic down to 0%.",          col = C.teal,    icon = "check" },
+        { id = "close_encounter",     title = "Close Encounter",     desc = "Photograph the UFO or a tin-foil hat moonwalker.",                col = C.alien,   icon = "ufo" },
+        { id = "pulitzer_paws",       title = "Pulitzer Paws",       desc = "Capture 3 or more cats & puppies in a single frame.",             col = C.pink,    icon = "paw" },
+        { id = "untouchable_lens",    title = "Untouchable Lens",    desc = "Complete any chapter with zero photobombs and zero boring shots.", col = C.blockie, icon = "star" },
+        { id = "kindness_ambassador", title = "Kindness Ambassador", desc = "Finish the 16-chapter story with a high Kindness rating.",        col = C.gold,    icon = "heart" },
+        { id = "press_legend",        title = "Press Legend",        desc = "Reach 500+ Hype in Endless Plaza Sandbox mode.",                  col = C.violet,  icon = "crown" },
+    },
+
     stages = {
         { id = 1,  name = "SMALL-TOWN BUZZ",          sub = "Morning Plaza",           intro = "Welcome to Channel 4. Frame hats, snacks, and friendly high-fives cleanly inside the viewfinder.",                 lesson = "Echo Chamber Lesson: What you spotlight first quietly sets the mood for everyone watching.",                     timer = 72, startHype = 38, drain = 2.6, goal = 100, bombers = 0, folx = 22, mode = "hype",  music = "lounge", accent = C.mint },
         { id = 2,  name = "FASHION & CONGA FEVER",    sub = "One Dance Starts a Wave", intro = "Oversized hats and spontaneous conga lines sweep the square. Watch for the Photobomber's alert badge.",          lesson = "Echo Chamber Lesson: Joy spreads just as fast as outrage when you choose to amplify it.",                        timer = 72, startHype = 36, drain = 2.8, goal = 105, bombers = 1, folx = 24, mode = "hype",  music = "dance",  accent = C.violet },
@@ -837,6 +859,16 @@ local S = {
     updateChannel = nil,
     updateRect = { x = 22, y = H - 54, w = 220, h = 34 },
 
+    -- Chapter Select, Endless Sandbox & Achievements state
+    isEndless = false,
+    chaptersFrom = "title",
+    badgesFrom = "title",
+    chStats = { bombs = 0, boring = 0 },
+    lastPetCount = 0,
+    achievements = {}, -- [id] = true
+    toasts = {},       -- active slide-in achievement toasts
+    badgesRect = { x = W - 196, y = H - 54, w = 174, h = 34 },
+
     -- Menu / Settings / Persistence
     menuIdx = 1,
     settingsFrom = "title",
@@ -848,8 +880,13 @@ local S = {
         previewBadge = true,
         screenShake = true,
         highestUnlocked = 1,
+        endlessHigh = 0,
     },
 }
+
+local function curStage()
+    return S.isEndless and DATA.endlessStage or DATA.stages[S.stageIdx]
+end
 
 local PRESS_KIND = {
     wholesome = true, music = true, burrito = true, alien = true,
@@ -984,8 +1021,53 @@ local function saveSettings()
         "previewBadge=" .. tostring(S.settings.previewBadge),
         "screenShake=" .. tostring(S.settings.screenShake),
         "highestUnlocked=" .. tostring(S.settings.highestUnlocked),
+        "endlessHigh=" .. tostring(math.floor(S.settings.endlessHigh or 0)),
     }
     pcall(love.filesystem.write, "settings.txt", table.concat(lines, "\n"))
+end
+
+local function saveAchievements()
+    local lines = {}
+    for _, a in ipairs(DATA.achievements) do
+        if S.achievements[a.id] then lines[#lines + 1] = a.id .. "=true" end
+    end
+    pcall(love.filesystem.write, "achievements.txt", table.concat(lines, "\n"))
+end
+
+local function loadAchievements()
+    S.achievements = {}
+    local ok, data = pcall(love.filesystem.read, "achievements.txt")
+    if ok and type(data) == "string" then
+        for line in data:gmatch("[^\r\n]+") do
+            local k, v = line:match("^([%w_]+)=(.+)$")
+            if k and v == "true" then S.achievements[k] = true end
+        end
+    end
+end
+
+local function countUnlockedAchievements()
+    local n = 0
+    for _, a in ipairs(DATA.achievements) do
+        if S.achievements[a.id] then n = n + 1 end
+    end
+    return n
+end
+
+local function unlockAchievement(id)
+    if S.achievements[id] then return false end
+    local meta = nil
+    for _, a in ipairs(DATA.achievements) do
+        if a.id == id then meta = a; break end
+    end
+    if not meta then return false end
+    S.achievements[id] = true
+    saveAchievements()
+    S.toasts[#S.toasts + 1] = {
+        id = id, title = meta.title, desc = meta.desc, col = meta.col, icon = meta.icon,
+        age = 0, duration = 4.2,
+    }
+    if Audio and Audio.play then Audio.play("actclear", 1.24, 0.55) end
+    return true
 end
 
 local function loadSettings()
@@ -1003,6 +1085,9 @@ local function loadSettings()
             elseif k == "highestUnlocked" then
                 local n = tonumber(v)
                 if n then S.settings.highestUnlocked = clamp(math.floor(n), 1, #DATA.stages) end
+            elseif k == "endlessHigh" then
+                local n = tonumber(v)
+                if n then S.settings.endlessHigh = math.max(0, math.floor(n)) end
             end
         end
     end
@@ -1065,14 +1150,14 @@ local function makeBomber(stageIdx)
 end
 
 local function pickNewTarget(p)
-    local st = DATA.stages[S.stageIdx]
+    local st = curStage()
     local xMax = (st.hasBank or st.hasNewsVan) and (PLAZA.x2 - 200) or (PLAZA.x2 - 36)
     p.tx = rnd(PLAZA.x1 + 36, xMax)
     p.ty = rnd(PLAZA.y1 + 28, PLAZA.y2 - 24)
 end
 
 local function seedDiverseMoments()
-    local st = DATA.stages[S.stageIdx]
+    local st = curStage()
     local pool = {}
     for _, p in ipairs(S.peeps) do
         if p.mood == "idle" or (st.mode == "panic" and p.mood == "panic") then pool[#pool + 1] = p end
@@ -1131,6 +1216,15 @@ local function seedDiverseMoments()
     end
     if st.hasTruck and counts.juggle < 2 then
         local j = pop(); if j then j.mood = "juggle"; j.moodTimer = 18; j.expression = "happy" end
+    end
+    if st.isEndless then
+        local foilN, musN = 0, 0
+        for _, p in ipairs(S.peeps) do
+            if p.mood == "tinfoil" then foilN = foilN + 1
+            elseif p.mood == "music" then musN = musN + 1 end
+        end
+        if foilN < 2 then local f = pop(); if f then f.mood = "tinfoil"; f.moodTimer = 16; f.expression = "gasp" end end
+        if musN < 1 then local m = pop(); if m then m.mood = "music"; m.moodTimer = 18; m.expression = "happy" end end
     end
     if counts.hat < 2 then local a = pop(); if a then a.mood = "hat"; a.moodTimer = rnd(14, 20); a.expression = "smug" end end
     if counts.conga < 2 then
@@ -1202,6 +1296,9 @@ local function spawnStageSpecials(st)
             }
         end
     end
+    if st.isEndless then
+        S.specials[#S.specials + 1] = { role = "president", x = 230, y = 398, tx = 230, ty = 398, facing = 1, bobPhase = 0, sub = "burrito", timer = 4.5, r = 26 }
+    end
     if st.hasVIP then
         S.specials[#S.specials + 1] = { role = "vip", x = 640, y = 500, tx = 400, ty = 510, facing = 1, bobPhase = 0, sub = "pose", timer = 3.5, r = 25 }
         S.specials[#S.specials + 1] = { role = "guard", x = 580, y = 510, tx = 400, ty = 510, facing = 1, bobPhase = 0.8, sub = "guard", timer = 9, r = 24 }
@@ -1237,12 +1334,14 @@ local function spawnStageSpecials(st)
 end
 
 local function loadStage(idx, resetAll, showIntro)
+    S.isEndless = false
     S.stageIdx = idx
     local st = DATA.stages[idx]
     S.hype = st.startHype; S.hypeDisplay = st.startHype
     S.panic = (st.mode == "panic") and 100 or 0; S.panicDisplay = S.panic
     S.crisisCalmed = false
     S.timer = st.timer
+    S.chStats = { bombs = 0, boring = 0 }
     S.activeTrend = nil; S.lastTrend = nil; S.trendTimer = 0
     S.directorTimer = 1.8
     -- 10-second hint delay: DO NOT show "SNAP HERE!" at stage start!
@@ -1277,6 +1376,35 @@ local function loadStage(idx, resetAll, showIntro)
     S.state = showIntro and "stageintro" or "playing"
 end
 
+local function loadEndlessSandbox(showIntro)
+    S.isEndless = true
+    local st = DATA.endlessStage
+    S.stageIdx = 1
+    S.hype = st.startHype; S.hypeDisplay = st.startHype
+    S.panic = 0; S.panicDisplay = 0
+    S.crisisCalmed = false
+    S.timer = 9999
+    S.chStats = { bombs = 0, boring = 0 }
+    S.activeTrend = nil; S.lastTrend = nil; S.trendTimer = 0
+    S.directorTimer = 1.6
+    S.idleTime = 0; S.tipActive = false
+    S.breaking = nil; S.flash = 0; S.particles = {}; S.floaters = {}
+    S.jumbotronHeadline = "ENDLESS PLAZA — ALL EVENTS LIVE!"
+    S.jumbotronColor = C.gold
+    S.peeps = {}
+    for i = 1, st.folx do
+        local p = makePeep((i % 2 == 0) and "roundie" or "blockie", rnd(PLAZA.x1 + 40, PLAZA.x2 - 200), rnd(PLAZA.y1 + 40, PLAZA.y2 - 30))
+        pickNewTarget(p); S.peeps[#S.peeps + 1] = p
+    end
+    S.bombers = {}
+    for i = 1, st.bombers do S.bombers[#S.bombers + 1] = makeBomber(8) end
+    spawnStageSpecials(st)
+    seedDiverseMoments()
+    Audio.setTrack(st.music)
+    S.state = showIntro and "stageintro" or "playing"
+    syncCursor()
+end
+
 local function startNewRun()
     Audio.play("click", 1.1)
     loadStage(1, true, true)
@@ -1299,7 +1427,7 @@ end
 -- 6. TREND CONTAGION
 -- =============================================================================
 local function applyTrendContagion(trendId)
-    local st = DATA.stages[S.stageIdx]
+    local st = curStage()
     if st.mode == "panic" then
         if S.crisisCalmed then return end
         local calmed = 0
@@ -1656,7 +1784,7 @@ local function drawPhotobomber(b)
 end
 
 local function drawPlazaEnvironment(includeJumbotron)
-    local st = DATA.stages[S.stageIdx]
+    local st = curStage()
     local bg = (st.hasUFO and C.paperUfo) or ((st.mode == "panic" and not S.crisisCalmed) and C.paperAlert or C.paper)
     setColor(bg); love.graphics.rectangle("fill", 0, 0, W, H)
 
@@ -1892,7 +2020,13 @@ end
 local function evaluateViewfinder(vx, vy)
     local x1, y1 = vx - VF_W / 2, vy - VF_H / 2
     local x2, y2 = vx + VF_W / 2, vy + VF_H / 2
-    local st = DATA.stages[S.stageIdx]
+    local st = curStage()
+    S.lastPetCount = 0
+    for _, pet in ipairs(S.pets) do
+        if pet.x >= x1 and pet.x <= x2 and pet.y >= y1 and pet.y <= y2 then
+            S.lastPetCount = S.lastPetCount + 1
+        end
+    end
 
     for _, b in ipairs(S.bombers) do
         if b.state ~= "prowl" and b.x >= x1 - 4 and b.x <= x2 + 4 and b.y >= y1 - 4 and b.y <= y2 + 4 then
@@ -1993,7 +2127,7 @@ local function captureSnapshotCanvas(vx, vy)
 end
 
 local function takePhoto()
-    local st = DATA.stages[S.stageIdx]
+    local st = curStage()
     local kind = evaluateViewfinder(S.vx, S.vy)
     local orig = kind
 
@@ -2010,6 +2144,22 @@ local function takePhoto()
     S.jumbotronCanvas = canvas; S.jumbotronHeadline = headline; S.jumbotronColor = tr.color
     S.photosTaken = S.photosTaken + 1
 
+    -- Track chapter mistakes for Untouchable Lens badge
+    if kind == "photobomb" then S.chStats.bombs = S.chStats.bombs + 1 end
+    if kind == "boring" then S.chStats.boring = S.chStats.boring + 1 end
+
+    -- Press Achievement checks triggered by this scoop
+    unlockAchievement("first_scoop")
+    if kind == "bandit" or kind == "trip" or kind == "hide" or kind == "bust" or kind == "mole" then
+        unlockAchievement("candy_scoop")
+    end
+    if kind == "alien" or kind == "tinfoil" or kind == "pinata" then
+        unlockAchievement("close_encounter")
+    end
+    if S.lastPetCount >= 3 then
+        unlockAchievement("pulitzer_paws")
+    end
+
     local delta = (st.mode == "panic") and (tr.panicDelta or 0) or tr.hype
     local isGood = (st.mode == "panic") and (delta < 0) or (delta > 0)
     local appliedDelta = delta
@@ -2020,6 +2170,7 @@ local function takePhoto()
         appliedDelta = math.floor((S.panic - prevPanic) + (delta < 0 and -0.5 or 0.5))
         if S.panic <= 0 and not S.crisisCalmed then
             S.crisisCalmed = true
+            if st.hasPodium then unlockAchievement("fact_checker") end
             if S.meteor then S.meteor.isPinata = true end
             Audio.setTrack("peace")
             Audio.play("actclear", 1.05)
@@ -2027,10 +2178,17 @@ local function takePhoto()
             spawnParticles(W / 2, 420, 34, C.gold, 80, 260, 5, 10)
         end
     else
-        local maxHype = math.max(st.goal + 40, 200)
+        local maxHype = st.isEndless and math.max(9999, S.hype + 120) or math.max(st.goal + 40, 200)
         local prevHype = S.hype
         S.hype = clamp(S.hype + delta, 0, maxHype)
         appliedDelta = math.floor((S.hype - prevHype) + (delta >= 0 and 0.5 or -0.5))
+        if st.isEndless then
+            if S.hype > (S.settings.endlessHigh or 0) then
+                S.settings.endlessHigh = math.floor(S.hype + 0.5)
+                saveSettings()
+            end
+            if S.hype >= 500 then unlockAchievement("press_legend") end
+        end
     end
 
     S.flash = 1.0; addShake(isGood and 9 or 7); Audio.play("shutter")
@@ -2134,7 +2292,21 @@ function love.update(dt)
         if fl.life <= 0 then table.remove(S.floaters, i) end
     end
 
-    local st = DATA.stages[S.stageIdx]
+    -- Update Achievement toast notifications
+    for i = #S.toasts, 1, -1 do
+        local ts = S.toasts[i]
+        ts.age = ts.age + dt
+        if ts.age >= ts.duration then table.remove(S.toasts, i) end
+    end
+
+    -- Update Achievement toast notifications
+    for i = #S.toasts, 1, -1 do
+        local ts = S.toasts[i]
+        ts.age = ts.age + dt
+        if ts.age >= ts.duration then table.remove(S.toasts, i) end
+    end
+
+    local st = curStage()
     if st.isFestival or st.isFinale or S.crisisCalmed then
         for _, cf in ipairs(S.confetti) do
             cf.x = (cf.x + cf.vx * dt + math.sin(S.t * 2 + cf.rot) * 20 * dt) % W
@@ -2198,7 +2370,9 @@ function love.update(dt)
             S.murmurTimer = rnd(0.35, 0.70)
             Audio.play("step", rnd(0.85, 1.35), 0.06)
         end
-        S.timer = math.max(0, S.timer - dt)
+        if not st.isEndless then
+            S.timer = math.max(0, S.timer - dt)
+        end
         -- 10-second delayed hint!
         S.idleTime = S.idleTime + dt
         if S.idleTime >= HINT_DELAY then S.tipActive = true end
@@ -2210,7 +2384,7 @@ function love.update(dt)
         else
             S.hype = math.max(0, S.hype - st.drain * dt)
             S.hypeDisplay = lerp(S.hypeDisplay, S.hype, math.min(1, 10 * dt))
-            if S.hype <= 0 or S.timer <= 0 then S.state = "demonetized"; Audio.play("fail"); return end
+            if S.hype <= 0 or (not st.isEndless and S.timer <= 0) then S.state = "demonetized"; Audio.play("fail"); return end
         end
 
         S.directorTimer = S.directorTimer - dt
@@ -2333,7 +2507,7 @@ local function drawPulseContinue(y, col)
 end
 
 local function findBestStorySpot()
-    local st = DATA.stages[S.stageIdx]
+    local st = curStage()
     local bx, by, best = W / 2, 500, -1
     local function consider(x, y, sc) if sc > best then bx, by, best = x, y, sc end end
     if st.hasMoles then for _, m in ipairs(S.mounds) do if m.up then consider(m.x, m.y - 10, 110) end end end
@@ -2395,7 +2569,7 @@ local function drawFloaters()
 end
 
 local function drawHUD()
-    local st = DATA.stages[S.stageIdx]
+    local st = curStage()
     -- Frosted translucent top HUD bar with soft bottom rule
     setColor(C.paper, 0.88)
     love.graphics.rectangle("fill", 0, 0, W, 74)
@@ -2403,9 +2577,10 @@ local function drawHUD()
     love.graphics.setLineWidth(1.5)
     love.graphics.line(0, 74, W, 74)
 
-    -- Chapter pill
+    -- Chapter / Sandbox pill
     drawGlassPill(16, 15, 290, 44, 22, st.accent, 0.96, 3)
-    drawOutlinedText(string.format("CH %d/16  %s", st.id, st.name), S.fonts.tiny13, 24, 29, 274, "center", { 1, 1, 1 }, C.ink, 1)
+    local chLabel = st.isEndless and "ENDLESS PLAZA SANDBOX" or string.format("CH %d/16  %s", st.id, st.name)
+    drawOutlinedText(chLabel, S.fonts.tiny13, 24, 29, 274, "center", st.isEndless and C.ink or { 1, 1, 1 }, st.isEndless and nil or C.ink, st.isEndless and 0 or 1)
 
     -- Center Hype / Panic frosted meter pill
     local hx, hy, hw, hh = 318, 15, 480, 44
@@ -2415,6 +2590,11 @@ local function drawHUD()
         setColor(S.crisisCalmed and C.mint or C.newsRed); love.graphics.rectangle("fill", hx + 4, hy + 4, (hw - 8) * clamp(S.panic / 100, 0, 1), hh - 8, 18, 18)
         local pTxt = S.crisisCalmed and "PEACE RESTORED  0% PANIC" or string.format("PANIC  %3d%%  TO  0%%", math.floor(S.panic + 0.5))
         drawOutlinedText(pTxt, S.fonts.num20, hx, hy + 10, hw, "center", { 1, 1, 1 }, C.ink, 1.5)
+    elseif st.isEndless then
+        local hf = clamp(S.hype / 500, 0, 1)
+        setColor(C.newsYellow, 0.45); love.graphics.rectangle("fill", hx + 4, hy + 4, (hw - 8) * clamp(S.hypeDisplay / 500, 0, 1), hh - 8, 18, 18)
+        setColor((S.hype < 25) and C.newsRed or ((S.hype >= 500) and C.violet or C.mint)); love.graphics.rectangle("fill", hx + 4, hy + 4, (hw - 8) * hf, hh - 8, 18, 18)
+        drawOutlinedText(string.format("HYPE  %d   •   BEST  %d", math.floor(S.hype + 0.5), math.floor(S.settings.endlessHigh or 0)), S.fonts.num20, hx, hy + 10, hw, "center", { 1, 1, 1 }, C.ink, 1.5)
     else
         local hf = clamp(S.hype / st.goal, 0, 1)
         setColor(C.newsYellow, 0.45); love.graphics.rectangle("fill", hx + 4, hy + 4, (hw - 8) * clamp(S.hypeDisplay / st.goal, 0, 1), hh - 8, 18, 18)
@@ -2422,10 +2602,14 @@ local function drawHUD()
         drawOutlinedText(string.format("HYPE  %3d / %d", math.floor(S.hype + 0.5), st.goal), S.fonts.num20, hx, hy + 10, hw, "center", { 1, 1, 1 }, C.ink, 1.5)
     end
 
-    -- Tabular-aligned Timer pill
-    local lowT = (S.timer <= 12)
-    drawGlassPill(814, 15, 114, 44, 22, lowT and C.newsRed or { 0.99, 0.98, 0.95 }, 0.95, 3)
-    drawOutlinedText(string.format("%02ds", math.ceil(S.timer)), S.fonts.num28, 814, 21, 114, "center", lowT and { 1, 1, 1 } or C.ink, lowT and C.ink or nil, lowT and 1.5 or 0)
+    -- Tabular-aligned Timer pill (or infinity label in Endless)
+    local lowT = (not st.isEndless) and (S.timer <= 12)
+    drawGlassPill(814, 15, 114, 44, 22, st.isEndless and C.gold or (lowT and C.newsRed or { 0.99, 0.98, 0.95 }), 0.95, 3)
+    if st.isEndless then
+        drawTracked("NO TIMER", S.fonts.tiny13, 814, 29, 114, "center", C.ink, 0.6)
+    else
+        drawOutlinedText(string.format("%02ds", math.ceil(S.timer)), S.fonts.num28, 814, 21, 114, "center", lowT and { 1, 1, 1 } or C.ink, lowT and C.ink or nil, lowT and 1.5 or 0)
+    end
 
     -- Snaps counter pill
     drawGlassPill(942, 15, 134, 44, 22, C.blockie, 0.95, 3)
@@ -2442,7 +2626,7 @@ end
 local function drawViewfinder()
     local x, y = S.vx - VF_W / 2, S.vy - VF_H / 2
     local kind = evaluateViewfinder(S.vx, S.vy)
-    local st = DATA.stages[S.stageIdx]
+    local st = curStage()
     local disp = (kind ~= "boring" and kind ~= "photobomb" and kind ~= "festival" and kind == S.lastTrend) and "stale" or kind
     local tr = DATA.trends[disp]
     local isGreat = (st.mode == "panic" and (tr.panicDelta or 0) < 0) or (st.mode == "hype" and (tr.hype or 0) > 0)
@@ -2631,13 +2815,84 @@ local function drawBreakingNewsBanner()
     end
 end
 
+local function drawBadgeIcon(icon, cx, cy, col, locked)
+    love.graphics.push()
+    love.graphics.translate(cx, cy)
+    local base = locked and { 0.62, 0.60, 0.56 } or col
+    setColor(base); love.graphics.circle("fill", 0, 0, 24)
+    love.graphics.setLineWidth(2.5); setColor(C.ink, locked and 0.45 or 1); love.graphics.circle("line", 0, 0, 24)
+    if locked then
+        setColor({ 1, 1, 1 }, 0.9)
+        love.graphics.arc("line", "open", 0, -2, 6, math.pi, 0)
+        love.graphics.rectangle("fill", -8, -1, 16, 12, 3, 3)
+    elseif icon == "cam" then
+        setColor({ 1, 1, 1 }); love.graphics.rectangle("fill", -11, -7, 22, 15, 4, 4)
+        setColor(C.ink); love.graphics.circle("fill", 0, 0.5, 5)
+        setColor(C.newsRed); love.graphics.circle("fill", 7, -4, 2.2)
+    elseif icon == "bag" then
+        setColor(C.newsYellow); love.graphics.circle("fill", 0, 3, 9)
+        love.graphics.polygon("fill", -5, -8, 5, -8, 2, -2, -2, -2)
+        drawOutlinedText("$", S.fonts.tiny13, -8, -4, 16, "center", C.ink)
+    elseif icon == "check" then
+        love.graphics.setLineWidth(4); setColor({ 1, 1, 1 })
+        love.graphics.line(-9, 1, -2, 8, 10, -7)
+    elseif icon == "ufo" then
+        setColor({ 1, 1, 1 }); love.graphics.ellipse("fill", 0, 2, 13, 5)
+        love.graphics.arc("fill", "pie", 0, 1, 7, math.pi, 0)
+        setColor(C.newsYellow); love.graphics.circle("fill", -6, 3, 1.8); love.graphics.circle("fill", 0, 4, 1.8); love.graphics.circle("fill", 6, 3, 1.8)
+    elseif icon == "paw" then
+        setColor({ 1, 1, 1 })
+        love.graphics.circle("fill", 0, 5, 6.5)
+        love.graphics.circle("fill", -8, -2, 3.2); love.graphics.circle("fill", -2.8, -7, 3.2)
+        love.graphics.circle("fill", 2.8, -7, 3.2); love.graphics.circle("fill", 8, -2, 3.2)
+    elseif icon == "star" then
+        setColor(C.newsYellow)
+        local pts = {}
+        for k = 0, 9 do
+            local ang = -math.pi / 2 + k * math.pi / 5
+            local rr = (k % 2 == 0) and 12 or 5.5
+            pts[#pts + 1] = math.cos(ang) * rr; pts[#pts + 1] = math.sin(ang) * rr
+        end
+        love.graphics.polygon("fill", pts)
+    elseif icon == "heart" then
+        drawHeart(0, 1, 10, C.newsRed)
+    elseif icon == "crown" then
+        setColor(C.newsYellow)
+        love.graphics.polygon("fill", -11, 7, -11, -6, -4, 0, 0, -9, 4, 0, 11, -6, 11, 7)
+        love.graphics.setLineWidth(1.5); setColor(C.ink)
+        love.graphics.polygon("line", -11, 7, -11, -6, -4, 0, 0, -9, 4, 0, 11, -6, 11, 7)
+    end
+    love.graphics.pop()
+end
+
+local function drawToasts()
+    for i, ts in ipairs(S.toasts) do
+        local slide = 1
+        if ts.age < 0.32 then
+            local p = ts.age / 0.32
+            slide = 1 - (1 - p) * (1 - p) * (1 - p)
+        elseif ts.age > ts.duration - 0.40 then
+            local p = clamp((ts.duration - ts.age) / 0.40, 0, 1)
+            slide = p * p
+        end
+        local tw, th = 356, 70
+        local tx = W - tw - 18 + (1 - slide) * (tw + 36)
+        local ty = 86 + (i - 1) * 80
+        drawGlassPill(tx, ty, tw, th, 18, { 0.99, 0.98, 0.95 }, 0.97, 6, C.ink)
+        drawBadgeIcon(ts.icon, tx + 38, ty + th / 2, ts.col, false)
+        drawTracked("ACHIEVEMENT UNLOCKED", S.fonts.tiny13, tx + 72, ty + 11, tw - 84, "left", C.newsRed, 0.8)
+        drawOutlinedText(ts.title, S.fonts.med20, tx + 72, ty + 29, tw - 84, "left", C.ink)
+    end
+end
+
 local function getMenuRects()
-    local bx, bw, bh = W / 2 - 170, 340, 56
-    local y0 = 316
+    local bx, bw, bh = W / 2 - 170, 340, 52
+    local y0 = 294
     return {
         { id = "play",     label = "Play",     x = bx, y = y0,       w = bw, h = bh, col = C.mint },
-        { id = "settings", label = "Settings", x = bx, y = y0 + 72,  w = bw, h = bh, col = C.blockie },
-        { id = "help",     label = "Help",     x = bx, y = y0 + 144, w = bw, h = bh, col = C.gold },
+        { id = "chapters", label = "Chapters", x = bx, y = y0 + 62,  w = bw, h = bh, col = C.orange },
+        { id = "settings", label = "Settings", x = bx, y = y0 + 124, w = bw, h = bh, col = C.blockie },
+        { id = "help",     label = "Help",     x = bx, y = y0 + 186, w = bw, h = bh, col = C.gold },
     }
 end
 
@@ -2646,7 +2901,7 @@ local function drawTitleScreen()
     setColor(C.paper, 0.34); love.graphics.rectangle("fill", 0, 0, W, H)
 
     -- Bold editorial masthead card
-    local cx, cy, cw, ch = W / 2 - 360, 74, 720, 206
+    local cx, cy, cw, ch = W / 2 - 360, 62, 720, 206
     drawGlassPill(cx, cy, cw, ch, 30, { 0.99, 0.98, 0.95 }, 0.92, 10, C.ink)
     drawGlassPill(W / 2 - 134, cy + 22, 268, 28, 14, C.newsRed, 0.96, 2)
     drawTracked("16-CHAPTER STORY CAMPAIGN", S.fonts.tiny13, W / 2 - 134, cy + 28, 268, "center", { 1, 1, 1 }, 1.1)
@@ -2654,7 +2909,7 @@ local function drawTitleScreen()
     drawTracked("HEADLINE HUSTLE", S.fonts.display64, cx, cy + 62 + bob, cw, "center", C.ink, 1.4, { C.ink[1], C.ink[2], C.ink[3], 0.14 }, 3)
     drawOutlinedText("Snap the chaos. Shape the town.", S.fonts.med20, cx + 40, cy + 148, cw - 80, "center", C.newsRed)
 
-    -- 3 large clickable frosted pill buttons (hover + keyboard highlight!)
+    -- 4 large clickable frosted pill buttons (hover + keyboard highlight!)
     for i, it in ipairs(getMenuRects()) do
         if S.mx >= it.x and S.mx <= it.x + it.w and S.my >= it.y and S.my <= it.y + it.h then S.menuIdx = i end
         local active = (S.menuIdx == i)
@@ -2669,7 +2924,7 @@ local function drawTitleScreen()
     end
 
     if S.settings.highestUnlocked > 1 then
-        local lx, ly, lw, lh = W / 2 - 150, 542, 300, 38
+        local lx, ly, lw, lh = W / 2 - 150, 558, 300, 38
         drawGlassPill(lx, ly, lw, lh, 19, C.newsYellow, 0.96, 3, C.ink)
         drawTracked("CONTINUE CHAPTER " .. S.settings.highestUnlocked, S.fonts.tiny13, lx, ly + 11, lw, "center", C.ink, 0.8)
     end
@@ -2692,6 +2947,87 @@ local function drawTitleScreen()
     setColor(dotCol); love.graphics.circle("fill", bx + 17, by + bh / 2, 4.5)
     love.graphics.setFont(S.fonts.tiny13); setColor(txtCol)
     love.graphics.print(bTxt, bx + 29, by + 9)
+
+    -- Compact frosted Press Badges button (bottom-right)
+    local uCount = countUnlockedAchievements()
+    local bt = string.format("Press Badges  %d/%d", uCount, #DATA.achievements)
+    local btw = S.fonts.tiny13:getWidth(bt) + 46
+    local pbx, pby, pbh = W - btw - 22, H - 54, 34
+    S.badgesRect = { x = pbx, y = pby, w = btw, h = pbh }
+    local bHov = (S.mx >= pbx and S.mx <= pbx + btw and S.my >= pby and S.my <= pby + pbh)
+    drawGlassPill(pbx, pby, btw, pbh, 17, bHov and C.newsYellow or { 0.99, 0.98, 0.95 }, 0.92, bHov and 4 or 2, C.ink)
+    setColor(uCount > 0 and C.gold or C.stone); love.graphics.circle("fill", pbx + 17, pby + pbh / 2, 4.5)
+    love.graphics.setFont(S.fonts.tiny13); setColor(C.ink)
+    love.graphics.print(bt, pbx + 29, pby + 9)
+end
+
+local function drawChaptersOverlay()
+    setColor(C.ink, 0.62); love.graphics.rectangle("fill", 0, 0, W, H)
+    local px, py, pw, ph = W / 2 - 510, 42, 1020, 636
+    drawPanel(px, py, pw, ph, 28, { 0.99, 0.98, 0.95 }, 3, 12)
+    drawTracked("CHAPTER SELECT", S.fonts.tiny13, px, py + 20, pw, "center", C.newsRed, 1.8)
+    drawOutlinedText("Replay Any Unlocked Chapter or Go Endless", S.fonts.title28, px, py + 38, pw, "center", C.ink)
+
+    local cw, ch, gx, gy = 228, 86, 16, 14
+    local x0 = px + (pw - (4 * cw + 3 * gx)) / 2
+    local y0 = py + 92
+    for i = 1, 16 do
+        local st = DATA.stages[i]
+        local col, row = (i - 1) % 4, math.floor((i - 1) / 4)
+        local rx, ry = x0 + col * (cw + gx), y0 + row * (ch + gy)
+        local unlocked = (i <= (S.settings.highestUnlocked or 1))
+        local hov = unlocked and (S.mx >= rx and S.mx <= rx + cw and S.my >= ry and S.my <= ry + ch)
+        drawGlassPill(rx, ry, cw, ch, 16, unlocked and (hov and st.accent or C.paper) or { 0.87, 0.85, 0.81 }, unlocked and 0.98 or 0.72, hov and 4 or 2, unlocked and C.ink or { C.ink[1], C.ink[2], C.ink[3], 0.25 })
+        drawGlassPill(rx + 12, ry + 11, 56, 22, 11, unlocked and (hov and C.newsYellow or st.accent) or C.stone, 0.95, 0)
+        drawTracked("CH " .. i, S.fonts.tiny13, rx + 12, ry + 14, 56, "center", unlocked and (hov and C.ink or { 1, 1, 1 }) or { 1, 1, 1 }, 0.6)
+        if not unlocked then
+            drawTracked("LOCKED", S.fonts.tiny13, rx + cw - 76, ry + 14, 64, "right", { 0.45, 0.42, 0.39 }, 0.7)
+        elseif st.mode == "panic" then
+            drawTracked("CRISIS", S.fonts.tiny13, rx + cw - 76, ry + 14, 64, "right", hov and C.newsYellow or C.newsRed, 0.6)
+        end
+        love.graphics.setFont(S.fonts.tiny13); setColor(hov and { 1, 1, 1 } or (unlocked and C.ink or { 0.45, 0.42, 0.39 }))
+        love.graphics.printf(st.name, rx + 12, ry + 40, cw - 24, "left")
+        love.graphics.setFont(S.fonts.tiny13); setColor(hov and { 1, 1, 1, 0.88 } or { 0.42, 0.39, 0.35 })
+        love.graphics.printf(st.sub, rx + 12, ry + 61, cw - 24, "left")
+    end
+
+    -- Prominent Endless Plaza Sandbox button!
+    local ex, ey, ew, eh = px + 60, py + 496, pw - 120, 62
+    local eHov = (S.mx >= ex and S.mx <= ex + ew and S.my >= ey and S.my <= ey + eh)
+    drawGlassPill(ex, ey, ew, eh, 31, eHov and C.mint or C.newsYellow, 0.98, eHov and 5 or 3, C.ink)
+    drawOutlinedText("ENDLESS PLAZA SANDBOX", S.fonts.title28, ex + 26, ey + 14, 480, "left", eHov and { 1, 1, 1 } or C.ink, eHov and C.ink or nil, eHov and 1.5 or 0)
+    local bestTxt = string.format("ALL EVENTS  •  NO TIMER  •  BEST %d HYPE", math.floor(S.settings.endlessHigh or 0))
+    drawTracked(bestTxt, S.fonts.tiny13, ex + ew - 390, ey + 23, 360, "right", eHov and { 1, 1, 1 } or C.ink, 0.7)
+
+    local bx, by, bw, bh = W / 2 - 130, py + 572, 260, 44
+    drawGlassPill(bx, by, bw, bh, 22, C.blockie, 0.96, 3, C.ink)
+    drawOutlinedText((S.chaptersFrom == "paused") and "Back to Pause" or "Back to Menu", S.fonts.pill14, bx, by + 12, bw, "center", { 1, 1, 1 }, C.ink, 1)
+end
+
+local function drawBadgesOverlay()
+    setColor(C.ink, 0.62); love.graphics.rectangle("fill", 0, 0, W, H)
+    local px, py, pw, ph = W / 2 - 480, 74, 960, 572
+    drawPanel(px, py, pw, ph, 28, { 0.99, 0.98, 0.95 }, 3, 12)
+    drawTracked("SECRET PRESS BADGES", S.fonts.tiny13, px, py + 24, pw, "center", C.newsRed, 1.8)
+    drawOutlinedText(string.format("Press Achievements  (%d / %d Unlocked)", countUnlockedAchievements(), #DATA.achievements), S.fonts.title28, px, py + 44, pw, "center", C.ink)
+
+    local cw, ch, gx, gy = 430, 92, 28, 16
+    local x0 = px + (pw - (2 * cw + gx)) / 2
+    local y0 = py + 102
+    for i, a in ipairs(DATA.achievements) do
+        local col, row = (i - 1) % 2, math.floor((i - 1) / 2)
+        local rx, ry = x0 + col * (cw + gx), y0 + row * (ch + gy)
+        local unlocked = (S.achievements[a.id] == true)
+        drawGlassPill(rx, ry, cw, ch, 18, unlocked and C.paper or { 0.90, 0.88, 0.84 }, unlocked and 0.98 or 0.78, 2, unlocked and C.ink or { C.ink[1], C.ink[2], C.ink[3], 0.25 })
+        drawBadgeIcon(a.icon, rx + 46, ry + ch / 2, a.col, not unlocked)
+        drawOutlinedText(unlocked and a.title or "Locked Badge", S.fonts.med20, rx + 88, ry + 14, cw - 104, "left", unlocked and C.ink or { 0.42, 0.40, 0.37 })
+        love.graphics.setFont(S.fonts.pill14); setColor(unlocked and { 0.24, 0.22, 0.19 } or { 0.46, 0.43, 0.40 })
+        love.graphics.printf(a.desc, rx + 88, ry + 42, cw - 104, "left")
+    end
+
+    local bx, by, bw, bh = W / 2 - 130, py + ph - 66, 260, 44
+    drawGlassPill(bx, by, bw, bh, 22, C.blockie, 0.96, 3, C.ink)
+    drawOutlinedText("Back to Menu", S.fonts.pill14, bx, by + 12, bw, "center", { 1, 1, 1 }, C.ink, 1)
 end
 
 local SETTINGS_CARD = { x = W / 2 - 330, y = 112, w = 660, h = 496 }
@@ -2806,13 +3142,13 @@ local function drawHelpOverlay()
 end
 
 local function drawStageIntro()
-    local st = DATA.stages[S.stageIdx]
+    local st = curStage()
     setColor(C.ink, 0.62); love.graphics.rectangle("fill", 0, 0, W, H)
     local px, py, pw, ph = W / 2 - 380, 126, 760, 466
     drawPanel(px, py, pw, ph, 28, { 0.99, 0.98, 0.95 }, 3, 12)
     drawPanel(px + 28, py + 26, pw - 56, 86, 18, st.accent, 2.5)
-    drawTracked("CHAPTER " .. st.id .. " OF 16", S.fonts.tiny13, px, py + 38, pw, "center", C.newsYellow, 1.8)
-    drawOutlinedText(st.name, S.fonts.title28, px + 36, py + 60, pw - 72, "center", { 1, 1, 1 }, C.ink, 2)
+    drawTracked(st.isEndless and "SANDBOX MODE" or ("CHAPTER " .. st.id .. " OF 16"), S.fonts.tiny13, px, py + 38, pw, "center", st.isEndless and C.ink or C.newsYellow, 1.8)
+    drawOutlinedText(st.name, S.fonts.title28, px + 36, py + 60, pw - 72, "center", st.isEndless and C.ink or { 1, 1, 1 }, st.isEndless and nil or C.ink, st.isEndless and 0 or 2)
 
     drawOutlinedText(st.sub, S.fonts.med20, px + 40, py + 130, pw - 80, "center", C.newsRed)
     love.graphics.setFont(S.fonts.body16); setColor(C.ink)
@@ -2822,14 +3158,16 @@ local function drawStageIntro()
     if st.lesson then
         local lx, ly, lw, lh = px + 48, py + 238, pw - 96, 84
         drawGlassPill(lx, ly, lw, lh, 16, { 0.94, 0.91, 0.84 }, 0.96, 0, { C.ink[1], C.ink[2], C.ink[3], 0.22 })
-        local tagCol = (st.id == 5 or st.id == 12 or st.id == 15) and C.newsRed or ((st.id == 16) and C.gold or C.teal)
+        local tagCol = (st.id == 5 or st.id == 12 or st.id == 15) and C.newsRed or ((st.id == 16 or st.isEndless) and C.gold or C.teal)
         drawGlassPill(lx + 16, ly + 12, 134, 24, 12, tagCol, 0.96, 0)
-        drawTracked("MEDIA LESSON", S.fonts.tiny13, lx + 16, ly + 16, 134, "center", (tagCol == C.gold) and C.ink or { 1, 1, 1 }, 0.8)
+        drawTracked(st.isEndless and "SANDBOX TIP" or "MEDIA LESSON", S.fonts.tiny13, lx + 16, ly + 16, 134, "center", (tagCol == C.gold) and C.ink or { 1, 1, 1 }, 0.8)
         love.graphics.setFont(S.fonts.pill14); setColor(C.ink, 0.92)
         love.graphics.printf(st.lesson, lx + 18, ly + 42, lw - 36, "left")
     end
 
-    local gTxt = (st.mode == "panic") and string.format("CALM PANIC: 100%% TO 0%%   /   %d SECONDS", st.timer) or string.format("TARGET: %d HYPE   /   %d SECONDS", st.goal, st.timer)
+    local gTxt = st.isEndless
+        and string.format("NO TIMER   /   BEST SCORE: %d HYPE", math.floor(S.settings.endlessHigh or 0))
+        or ((st.mode == "panic") and string.format("CALM PANIC: 100%% TO 0%%   /   %d SECONDS", st.timer) or string.format("TARGET: %d HYPE   /   %d SECONDS", st.goal, st.timer))
     drawGlassPill(px + 140, py + 344, pw - 280, 44, 22, C.newsYellow, 0.95, 3, C.ink)
     drawTracked(gTxt, S.fonts.pill14, px + 140, py + 357, pw - 280, "center", C.ink, 0.6)
     drawPulseContinue(py + 412, C.newsRed)
@@ -2854,22 +3192,23 @@ local function drawDemonetizedOverlay()
     drawPanel(px, py, pw, ph, 28, { 0.99, 0.98, 0.95 }, 3, 12)
     drawPanel(px + 28, py + 28, pw - 56, 78, 18, C.newsRed, 2.5)
     drawOutlinedText("CHANNEL DEMONETIZED", S.fonts.title28, px, py + 48, pw, "center", C.newsYellow, C.ink, 2)
-    drawOutlinedText("Keep your framing sharp and retry Chapter " .. S.stageIdx .. ".", S.fonts.body16, px + 44, py + 142, pw - 88, "center", C.ink)
+    drawOutlinedText(S.isEndless and string.format("Best Endless Hype: %d. Keep the camera rolling!", math.floor(S.settings.endlessHigh or 0)) or ("Keep your framing sharp and retry Chapter " .. S.stageIdx .. "."), S.fonts.body16, px + 44, py + 142, pw - 88, "center", C.ink)
     drawGlassPill(px + 180, py + 214, 300, 56, 28, C.newsYellow, 0.98, 4, C.ink)
-    drawOutlinedText("RETRY CHAPTER " .. S.stageIdx, S.fonts.med20, px + 180, py + 229, 300, "center", C.ink)
+    drawOutlinedText(S.isEndless and "RETRY ENDLESS" or ("RETRY CHAPTER " .. S.stageIdx), S.fonts.med20, px + 180, py + 229, 300, "center", C.ink)
     drawPulseContinue(py + 306, C.newsRed)
 end
 
 local function drawPauseOverlay()
     setColor(C.ink, 0.58); love.graphics.rectangle("fill", 0, 0, W, H)
-    local px, py, pw, ph = W / 2 - 220, 156, 440, 404
+    local px, py, pw, ph = W / 2 - 220, 128, 440, 464
     drawPanel(px, py, pw, ph, 28, { 0.99, 0.98, 0.95 }, 3, 12)
-    drawOutlinedText("BROADCAST PAUSED", S.fonts.title28, px, py + 32, pw, "center", C.newsRed)
-    drawGlassPill(px + 60, py + 98, pw - 120, 50, 25, C.mint, 0.96, 3); drawOutlinedText("RESUME  (ESC)", S.fonts.pill14, px + 60, py + 114, pw - 120, "center", { 1, 1, 1 }, C.ink, 1)
-    drawGlassPill(px + 60, py + 162, pw - 120, 50, 25, C.blockie, 0.96, 3); drawOutlinedText("SETTINGS", S.fonts.pill14, px + 60, py + 178, pw - 120, "center", { 1, 1, 1 }, C.ink, 1)
-    drawGlassPill(px + 60, py + 226, pw - 120, 50, 25, C.gold, 0.96, 3); drawOutlinedText("RESTART  (R)", S.fonts.pill14, px + 60, py + 242, pw - 120, "center", C.ink)
-    drawGlassPill(px + 60, py + 290, pw - 120, 50, 25, C.paperDark, 0.96, 3); drawOutlinedText("MAIN MENU", S.fonts.pill14, px + 60, py + 306, pw - 120, "center", C.ink)
-    drawTracked(Audio.muted and "AUDIO MUTED (M)" or "PRESS M TO MUTE AUDIO", S.fonts.tiny13, px, py + 362, pw, "center", { 0.4, 0.38, 0.35 }, 0.8)
+    drawOutlinedText("BROADCAST PAUSED", S.fonts.title28, px, py + 30, pw, "center", C.newsRed)
+    drawGlassPill(px + 60, py + 94,  pw - 120, 50, 25, C.mint, 0.96, 3);      drawOutlinedText("RESUME  (ESC)", S.fonts.pill14, px + 60, py + 110, pw - 120, "center", { 1, 1, 1 }, C.ink, 1)
+    drawGlassPill(px + 60, py + 156, pw - 120, 50, 25, C.orange, 0.96, 3);    drawOutlinedText("CHAPTERS", S.fonts.pill14, px + 60, py + 172, pw - 120, "center", { 1, 1, 1 }, C.ink, 1)
+    drawGlassPill(px + 60, py + 218, pw - 120, 50, 25, C.blockie, 0.96, 3);   drawOutlinedText("SETTINGS", S.fonts.pill14, px + 60, py + 234, pw - 120, "center", { 1, 1, 1 }, C.ink, 1)
+    drawGlassPill(px + 60, py + 280, pw - 120, 50, 25, C.gold, 0.96, 3);      drawOutlinedText("RESTART  (R)", S.fonts.pill14, px + 60, py + 296, pw - 120, "center", C.ink)
+    drawGlassPill(px + 60, py + 342, pw - 120, 50, 25, C.paperDark, 0.96, 3); drawOutlinedText("MAIN MENU", S.fonts.pill14, px + 60, py + 358, pw - 120, "center", C.ink)
+    drawTracked(Audio.muted and "AUDIO MUTED (M)" or "PRESS M TO MUTE AUDIO", S.fonts.tiny13, px, py + 416, pw, "center", { 0.4, 0.38, 0.35 }, 0.8)
 end
 
 local function drawScrapbookOverlay()
@@ -2980,6 +3319,7 @@ function love.load()
     S.fonts.tiny   = S.fonts.tiny13
 
     loadSettings()
+    loadAchievements()
     Audio.init(); initBackdropDecor(); loadStage(1, true, false); S.state = "title"
     syncCursor()
     startBackgroundUpdateCheck()
@@ -2992,7 +3332,7 @@ end
 function love.draw()
     love.graphics.push(); love.graphics.translate(S.shakeX, S.shakeY)
     drawPlazaEnvironment(true); drawCrowdEntities()
-    local st = DATA.stages[S.stageIdx]
+    local st = curStage()
     if st.isFestival or st.isFinale or S.crisisCalmed then
         for _, cf in ipairs(S.confetti) do
             love.graphics.push(); love.graphics.translate(cf.x, cf.y); love.graphics.rotate(cf.rot)
@@ -3008,6 +3348,8 @@ function love.draw()
     love.graphics.setLineWidth(6); setColor(C.ink); love.graphics.rectangle("line", 0, 0, W, H)
 
     if S.state == "title" then drawTitleScreen()
+    elseif S.state == "chapters" then drawChaptersOverlay()
+    elseif S.state == "badges" then drawBadgesOverlay()
     elseif S.state == "settings" then drawSettingsOverlay()
     elseif S.state == "help" then drawHelpOverlay()
     elseif S.state == "stageintro" then drawHUD(); drawStageIntro()
@@ -3018,6 +3360,8 @@ function love.draw()
     elseif S.state == "paused" then drawHUD(); drawPauseOverlay()
     elseif S.state == "scrapbook" then drawScrapbookOverlay()
     end
+
+    if #S.toasts > 0 then drawToasts() end
 
     if S.flash > 0 then
         local maxA = S.settings.screenShake and 0.88 or 0.30
@@ -3033,24 +3377,37 @@ local function advanceFlow()
         -- Lock skip until the News Reporter finishes speaking their last "mum" syllable!
         if S.breaking and S.breaking.speaking then return end
         S.breaking = nil
-        local st = DATA.stages[S.stageIdx]
-        local cleared = (st.mode == "panic") and (S.panic <= 0) or (S.hype >= st.goal)
-        if cleared then
-            if S.stageIdx < #DATA.stages then
-                if S.stageIdx + 1 > S.settings.highestUnlocked then
-                    S.settings.highestUnlocked = S.stageIdx + 1
-                    saveSettings()
-                end
-                S.state = "stageclear"; Audio.play("actclear")
-            else
-                S.state = "scrapbook"; S.scrapPage = 1; Audio.setTrack("peace"); Audio.play("actclear", 1.12)
-            end
-        else
+        local st = curStage()
+        if st.isEndless then
             S.idleTime = 0; S.tipActive = false
             S.state = "playing"; Audio.play("click", 1.12)
+        else
+            local cleared = (st.mode == "panic") and (S.panic <= 0) or (S.hype >= st.goal)
+            if cleared then
+                if S.chStats.bombs == 0 and S.chStats.boring == 0 then
+                    unlockAchievement("untouchable_lens")
+                end
+                if S.stageIdx < #DATA.stages then
+                    if S.stageIdx + 1 > S.settings.highestUnlocked then
+                        S.settings.highestUnlocked = S.stageIdx + 1
+                        saveSettings()
+                    end
+                    S.state = "stageclear"; Audio.play("actclear")
+                else
+                    if computePressRating().pct >= 70 then
+                        unlockAchievement("kindness_ambassador")
+                    end
+                    S.state = "scrapbook"; S.scrapPage = 1; Audio.setTrack("peace"); Audio.play("actclear", 1.12)
+                end
+            else
+                S.idleTime = 0; S.tipActive = false
+                S.state = "playing"; Audio.play("click", 1.12)
+            end
         end
     elseif S.state == "stageclear" then Audio.play("click", 1.15); loadStage(S.stageIdx + 1, false, true)
-    elseif S.state == "demonetized" then Audio.play("click", 1.1); loadStage(S.stageIdx, false, true)
+    elseif S.state == "demonetized" then
+        Audio.play("click", 1.1)
+        if S.isEndless then loadEndlessSandbox(false) else loadStage(S.stageIdx, false, true) end
     end
     syncCursor()
 end
@@ -3084,19 +3441,57 @@ function love.mousepressed(x, y, btn)
                 return
             end
         end
+        if S.badgesRect then
+            local br = S.badgesRect
+            if x >= br.x and x <= br.x + br.w and y >= br.y and y <= br.y + br.h then
+                Audio.play("click", 1.08); S.badgesFrom = "title"; S.state = "badges"; return
+            end
+        end
         for i, it in ipairs(getMenuRects()) do
             if x >= it.x and x <= it.x + it.w and y >= it.y and y <= it.y + it.h then
                 S.menuIdx = i
                 Audio.play("click", 1.08)
                 if it.id == "play" then startNewRun()
+                elseif it.id == "chapters" then S.chaptersFrom = "title"; S.state = "chapters"
                 elseif it.id == "settings" then S.settingsFrom = "title"; S.state = "settings"
                 elseif it.id == "help" then S.state = "help" end
                 return
             end
         end
-        if S.settings.highestUnlocked > 1 and x >= W / 2 - 150 and x <= W / 2 + 150 and y >= 542 and y <= 580 then
+        if S.settings.highestUnlocked > 1 and x >= W / 2 - 150 and x <= W / 2 + 150 and y >= 558 and y <= 596 then
             Audio.play("click", 1.12)
             loadStage(S.settings.highestUnlocked, true, true)
+        end
+    elseif S.state == "chapters" then
+        local px, py, pw = W / 2 - 510, 42, 1020
+        local cw, ch, gx, gy = 228, 86, 16, 14
+        local x0 = px + (pw - (4 * cw + 3 * gx)) / 2
+        local y0 = py + 92
+        for i = 1, 16 do
+            local col, row = (i - 1) % 4, math.floor((i - 1) / 4)
+            local rx, ry = x0 + col * (cw + gx), y0 + row * (ch + gy)
+            if x >= rx and x <= rx + cw and y >= ry and y <= ry + ch then
+                if i <= (S.settings.highestUnlocked or 1) then
+                    Audio.play("click", 1.12); loadStage(i, true, true)
+                else
+                    Audio.play("oof", 0.9, 0.3)
+                end
+                return
+            end
+        end
+        local ex, ey, ew, eh = px + 60, py + 496, pw - 120, 62
+        if x >= ex and x <= ex + ew and y >= ey and y <= ey + eh then
+            Audio.play("click", 1.18); loadEndlessSandbox(true); return
+        end
+        local bx, by, bw, bh = W / 2 - 130, py + 572, 260, 44
+        if x >= bx and x <= bx + bw and y >= by and y <= by + bh then
+            Audio.play("click", 1.0); S.state = S.chaptersFrom or "title"; return
+        end
+    elseif S.state == "badges" then
+        local py, ph = 74, 572
+        local bx, by, bw, bh = W / 2 - 130, py + ph - 66, 260, 44
+        if x >= bx and x <= bx + bw and y >= by and y <= by + bh then
+            Audio.play("click", 1.0); S.state = S.badgesFrom or "title"; return
         end
     elseif S.state == "settings" then
         local c, sl = SETTINGS_CARD, VOL_SLIDER
@@ -3140,12 +3535,14 @@ function love.mousepressed(x, y, btn)
             elseif x >= 860 and x <= 1120 then startNewRun() end
         end
     elseif S.state == "paused" then
-        local px, py, pw = W / 2 - 220, 156, 440
+        local px, py, pw = W / 2 - 220, 128, 440
         if x >= px + 60 and x <= px + pw - 60 then
-            if y >= py + 98 and y <= py + 148 then S.state = "playing"; Audio.play("click", 1.05)
-            elseif y >= py + 162 and y <= py + 212 then S.settingsFrom = "paused"; S.state = "settings"; Audio.play("click", 1.0)
-            elseif y >= py + 226 and y <= py + 276 then startNewRun()
-            elseif y >= py + 290 and y <= py + 340 then S.state = "title"; Audio.play("click", 0.9) end
+            if y >= py + 94 and y <= py + 144 then S.state = "playing"; Audio.play("click", 1.05)
+            elseif y >= py + 156 and y <= py + 206 then S.chaptersFrom = "paused"; S.state = "chapters"; Audio.play("click", 1.05)
+            elseif y >= py + 218 and y <= py + 268 then S.settingsFrom = "paused"; S.state = "settings"; Audio.play("click", 1.0)
+            elseif y >= py + 280 and y <= py + 330 then
+                if S.isEndless then loadEndlessSandbox(false) else startNewRun() end
+            elseif y >= py + 342 and y <= py + 392 then S.state = "title"; Audio.play("click", 0.9) end
         end
     else
         advanceFlow()
@@ -3161,15 +3558,22 @@ function love.keypressed(key)
     end
     if S.state == "title" then
         if key == "up" or key == "w" then
-            S.menuIdx = ((S.menuIdx - 2) % 3) + 1; Audio.play("click", 1.0)
+            S.menuIdx = ((S.menuIdx - 2) % 4) + 1; Audio.play("click", 1.0)
         elseif key == "down" or key == "s" then
-            S.menuIdx = (S.menuIdx % 3) + 1; Audio.play("click", 1.05)
+            S.menuIdx = (S.menuIdx % 4) + 1; Audio.play("click", 1.05)
         elseif key == "return" or key == "kpenter" or key == "space" then
             Audio.play("click", 1.1)
             if S.menuIdx == 1 then startNewRun()
-            elseif S.menuIdx == 2 then S.settingsFrom = "title"; S.state = "settings"
+            elseif S.menuIdx == 2 then S.chaptersFrom = "title"; S.state = "chapters"
+            elseif S.menuIdx == 3 then S.settingsFrom = "title"; S.state = "settings"
             else S.state = "help" end
         end
+        return
+    elseif S.state == "chapters" then
+        if key == "escape" then S.state = S.chaptersFrom or "title"; Audio.play("click", 0.95) end
+        return
+    elseif S.state == "badges" then
+        if key == "escape" or key == "return" or key == "space" then S.state = S.badgesFrom or "title"; Audio.play("click", 0.95) end
         return
     elseif S.state == "settings" then
         if key == "escape" then S.state = S.settingsFrom or "title"; Audio.play("click", 0.95) end
@@ -3178,7 +3582,10 @@ function love.keypressed(key)
         if key == "escape" or key == "return" or key == "space" then S.state = "title"; Audio.play("click", 0.95) end
         return
     end
-    if key == "r" then startNewRun(); return end
+    if key == "r" then
+        if S.isEndless then loadEndlessSandbox(false) else startNewRun() end
+        return
+    end
     if S.state == "playing" then
         if key == "escape" then S.state = "paused"; Audio.play("click", 0.9)
         elseif key == "space" or key == "return" or key == "kpenter" then takePhoto() end
