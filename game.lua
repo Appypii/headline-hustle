@@ -3,7 +3,7 @@
 -- A comedic, zero-asset editorial cartoon satire for LÖVE 11.5
 -- =============================================================================
 
-local LOCAL_VERSION = "1.1.2"
+local LOCAL_VERSION = "1.1.3"
 local UPDATE_BASE_URL = "https://raw.githubusercontent.com/Appypii/headline-hustle/main"
 
 -- Trim whitespace & UTF-8 BOM, then compare major.minor.patch as integers
@@ -882,10 +882,38 @@ local S = {
         snapTips = true,
         previewBadge = true,
         screenShake = true,
+        fullscreen = false,
         highestUnlocked = 1,
         endlessHigh = 0,
     },
 }
+
+local function getViewportTransform()
+    local winW, winH = W, H
+    if love.graphics and love.graphics.getDimensions then
+        winW, winH = love.graphics.getDimensions()
+    end
+    if winW <= 0 or winH <= 0 then return 1, 0, 0, W, H end
+    local scale = math.min(winW / W, winH / H)
+    local offX = (winW - W * scale) * 0.5
+    local offY = (winH - H * scale) * 0.5
+    return scale, offX, offY, winW, winH
+end
+
+local function screenToVirtual(sx, sy)
+    local scale, offX, offY = getViewportTransform()
+    if scale <= 0 then return sx, sy end
+    return (sx - offX) / scale, (sy - offY) / scale
+end
+
+local function syncVirtualMouse()
+    if love.mouse and love.mouse.getPosition then
+        local ok, sx, sy = pcall(love.mouse.getPosition)
+        if ok and sx and sy then
+            S.mx, S.my = screenToVirtual(sx, sy)
+        end
+    end
+end
 
 local function curStage()
     return S.isEndless and DATA.endlessStage or DATA.stages[S.stageIdx]
@@ -1033,6 +1061,7 @@ local function saveSettings()
         "snapTips=" .. tostring(S.settings.snapTips),
         "previewBadge=" .. tostring(S.settings.previewBadge),
         "screenShake=" .. tostring(S.settings.screenShake),
+        "fullscreen=" .. tostring(S.settings.fullscreen),
         "highestUnlocked=" .. tostring(S.settings.highestUnlocked),
         "endlessHigh=" .. tostring(math.floor(S.settings.endlessHigh or 0)),
     }
@@ -1095,6 +1124,7 @@ local function loadSettings()
             elseif k == "snapTips" then S.settings.snapTips = (v == "true")
             elseif k == "previewBadge" then S.settings.previewBadge = (v == "true")
             elseif k == "screenShake" then S.settings.screenShake = (v == "true")
+            elseif k == "fullscreen" then S.settings.fullscreen = (v == "true")
             elseif k == "highestUnlocked" then
                 local n = tonumber(v)
                 if n then S.settings.highestUnlocked = clamp(math.floor(n), 1, #DATA.stages) end
@@ -3135,16 +3165,32 @@ local function drawBadgesOverlay()
     drawOutlinedText("Back to Menu", S.fonts.pill14, bx, by + 12, bw, "center", { 1, 1, 1 }, C.ink, 1)
 end
 
-local SETTINGS_CARD = { x = W / 2 - 330, y = 112, w = 660, h = 496 }
-local VOL_SLIDER = { x = SETTINGS_CARD.x + 260, y = SETTINGS_CARD.y + 118, w = 320, h = 16 }
+local SETTINGS_CARD = { x = W / 2 - 330, y = 84, w = 660, h = 552 }
+local VOL_SLIDER = { x = SETTINGS_CARD.x + 260, y = SETTINGS_CARD.y + 114, w = 320, h = 16 }
+
+local function setFullscreenMode(enabled, skipSave)
+    enabled = not not enabled
+    S.settings.fullscreen = enabled
+    if love.window and love.window.setFullscreen then
+        love.window.setFullscreen(enabled, "desktop")
+    end
+    syncVirtualMouse()
+    if not skipSave then saveSettings() end
+end
+
+local function toggleFullscreen()
+    setFullscreenMode(not S.settings.fullscreen)
+    Audio.play("click", S.settings.fullscreen and 1.12 or 0.96)
+end
 
 local function getSettingsRows()
     local y = SETTINGS_CARD.y
     return {
-        { id = "muted",        label = "Mute All Audio (M)",       val = S.settings.muted,        y = y + 166 },
-        { id = "snapTips",     label = "Show \"SNAP HERE!\" Tips", val = S.settings.snapTips,     y = y + 228 },
-        { id = "previewBadge", label = "Viewfinder Preview Badge", val = S.settings.previewBadge, y = y + 290 },
-        { id = "screenShake",  label = "Screen Shake & Flash",     val = S.settings.screenShake,  y = y + 352 },
+        { id = "muted",        label = "Mute All Audio (M)",       val = S.settings.muted,        y = y + 162 },
+        { id = "snapTips",     label = "Show \"SNAP HERE!\" Tips", val = S.settings.snapTips,     y = y + 220 },
+        { id = "previewBadge", label = "Viewfinder Preview Badge", val = S.settings.previewBadge, y = y + 278 },
+        { id = "screenShake",  label = "Screen Shake & Flash",     val = S.settings.screenShake,  y = y + 336 },
+        { id = "fullscreen",   label = "Fullscreen (F11)",         val = S.settings.fullscreen,   y = y + 394 },
     }
 end
 
@@ -3424,10 +3470,17 @@ function love.load()
     S.fonts.tiny   = S.fonts.tiny13
 
     loadSettings()
+    if S.settings.fullscreen then
+        setFullscreenMode(true, true)
+    end
     loadAchievements()
     Audio.init(); initBackdropDecor(); loadStage(1, true, false); S.state = "title"
     syncCursor()
     startBackgroundUpdateCheck()
+end
+
+function love.resize()
+    syncVirtualMouse()
 end
 
 function love.quit()
@@ -3435,6 +3488,13 @@ function love.quit()
 end
 
 function love.draw()
+    local scale, offX, offY, winW, winH = getViewportTransform()
+    love.graphics.clear(0.085, 0.080, 0.072, 1)
+    love.graphics.push()
+    love.graphics.translate(offX, offY)
+    love.graphics.scale(scale, scale)
+    love.graphics.setScissor(math.floor(offX), math.floor(offY), math.ceil(W * scale), math.ceil(H * scale))
+
     love.graphics.push(); love.graphics.translate(S.shakeX, S.shakeY)
     drawPlazaEnvironment(true); drawCrowdEntities()
     local st = curStage()
@@ -3473,6 +3533,9 @@ function love.draw()
         setColor({ 1, 1, 1 }, S.flash * maxA)
         love.graphics.rectangle("fill", 0, 0, W, H)
     end
+
+    love.graphics.setScissor()
+    love.graphics.pop()
 end
 
 local function advanceFlow()
@@ -3524,6 +3587,7 @@ local function updateVolumeFromX(x)
 end
 
 function love.mousemoved(x, y)
+    x, y = screenToVirtual(x, y)
     S.mx, S.my = x, y
     if S.state == "settings" and S.draggingVol then
         updateVolumeFromX(x)
@@ -3531,11 +3595,14 @@ function love.mousemoved(x, y)
 end
 
 function love.mousereleased(x, y, btn)
+    x, y = screenToVirtual(x, y)
+    S.mx, S.my = x, y
     if btn == 1 then S.draggingVol = false end
 end
 
 function love.mousepressed(x, y, btn)
     if btn ~= 1 then return end
+    x, y = screenToVirtual(x, y)
     S.mx, S.my = x, y
     if S.state == "title" then
         if S.updateState == "ready" and S.updateRect then
@@ -3608,9 +3675,13 @@ function love.mousepressed(x, y, btn)
         for _, r in ipairs(getSettingsRows()) do
             local tx, ty, tw, th = c.x + c.w - 148, r.y + 4, 100, 38
             if x >= tx and x <= tx + tw and y >= ty and y <= ty + th then
-                S.settings[r.id] = not S.settings[r.id]
-                saveSettings()
-                Audio.play("click", S.settings[r.id] and 1.12 or 0.92)
+                if r.id == "fullscreen" then
+                    toggleFullscreen()
+                else
+                    S.settings[r.id] = not S.settings[r.id]
+                    saveSettings()
+                    Audio.play("click", S.settings[r.id] and 1.12 or 0.92)
+                end
                 return
             end
         end
@@ -3656,6 +3727,11 @@ function love.mousepressed(x, y, btn)
 end
 
 function love.keypressed(key)
+    local altHeld = love.keyboard and (love.keyboard.isDown("lalt") or love.keyboard.isDown("ralt"))
+    if key == "f11" or ((key == "return" or key == "kpenter") and altHeld) then
+        toggleFullscreen()
+        return
+    end
     if key == "m" then
         S.settings.muted = not S.settings.muted
         saveSettings()
