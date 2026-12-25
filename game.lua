@@ -3,19 +3,22 @@
 -- A comedic, zero-asset editorial cartoon satire for LÖVE 11.5
 -- =============================================================================
 
-local LOCAL_VERSION = "1.1.1"
+local LOCAL_VERSION = "1.1.2"
 local UPDATE_BASE_URL = "https://raw.githubusercontent.com/Appypii/headline-hustle/main"
 
--- Strict numeric semver parser (ignores HTML/error payloads from curl)
+-- Trim whitespace & UTF-8 BOM, then compare major.minor.patch as integers
+local function cleanVersion(ver)
+    if type(ver) ~= "string" then return nil end
+    local s = ver:gsub("^\239\187\191", ""):gsub("^%s+", ""):gsub("%s+$", "")
+    local maj, min, pat = s:match("^(%d+)%.(%d+)%.(%d+)$")
+    if not maj then return nil end
+    return s, tonumber(maj), tonumber(min), tonumber(pat)
+end
+
 local function isNewerVersion(remoteVer, localVer)
-    if type(remoteVer) ~= "string" or type(localVer) ~= "string" then return false end
-    local r = remoteVer:match("^%s*(%d+%.%d+%.%d+)%s*$")
-    local l = localVer:match("^%s*(%d+%.%d+%.%d+)%s*$")
-    if not r or not l then return false end
-    local r1, r2, r3 = r:match("(%d+)%.(%d+)%.(%d+)")
-    local l1, l2, l3 = l:match("(%d+)%.(%d+)%.(%d+)")
-    r1, r2, r3 = tonumber(r1), tonumber(r2), tonumber(r3)
-    l1, l2, l3 = tonumber(l1), tonumber(l2), tonumber(l3)
+    local _, r1, r2, r3 = cleanVersion(remoteVer)
+    local _, l1, l2, l3 = cleanVersion(localVer)
+    if not r1 or not l1 then return false end
     if r1 ~= l1 then return r1 > l1 end
     if r2 ~= l2 then return r2 > l2 end
     return r3 > l3
@@ -966,15 +969,17 @@ local function startBackgroundUpdateCheck()
     local workerCode = [[
         local baseUrl, localVer = ...
         local ch = require("love.thread").getChannel("hh_updater")
+        local function cleanVer(ver)
+            if type(ver) ~= "string" then return nil end
+            local s = ver:gsub("^\239\187\191", ""):gsub("^%s+", ""):gsub("%s+$", "")
+            local maj, min, pat = s:match("^(%d+)%.(%d+)%.(%d+)$")
+            if not maj then return nil end
+            return s, tonumber(maj), tonumber(min), tonumber(pat)
+        end
         local function isNewer(rv, lv)
-            if type(rv) ~= "string" or type(lv) ~= "string" then return false end
-            local r = rv:match("^%s*(%d+%.%d+%.%d+)%s*$")
-            local l = lv:match("^%s*(%d+%.%d+%.%d+)%s*$")
-            if not r or not l then return false end
-            local r1, r2, r3 = r:match("(%d+)%.(%d+)%.(%d+)")
-            local l1, l2, l3 = l:match("(%d+)%.(%d+)%.(%d+)")
-            r1, r2, r3 = tonumber(r1), tonumber(r2), tonumber(r3)
-            l1, l2, l3 = tonumber(l1), tonumber(l2), tonumber(l3)
+            local _, r1, r2, r3 = cleanVer(rv)
+            local _, l1, l2, l3 = cleanVer(lv)
+            if not r1 or not l1 then return false end
             if r1 ~= l1 then return r1 > l1 end
             if r2 ~= l2 then return r2 > l2 end
             return r3 > l3
@@ -990,17 +995,18 @@ local function startBackgroundUpdateCheck()
         local base = baseUrl:gsub("/+$", "")
         local cb = "?t=" .. tostring(os.time())
         local rawVer = fetch(base .. "/version.txt" .. cb)
-        local cleanVer = rawVer and rawVer:match("^%s*(%d+%.%d+%.%d+)%s*$")
-        if not cleanVer then
+        local cVer = cleanVer(rawVer)
+        if not cVer then
             ch:push({ status = "offline" })
             return
         end
-        if isNewer(cleanVer, localVer) then
+        if isNewer(cVer, localVer) then
+            ch:push({ status = "updating", version = cVer })
             local code = fetch(base .. "/game.lua" .. cb)
             if code and #code > 1000 and code:find("love%.load") and code:find("love%.draw") then
                 local fn = loadstring(code)
                 if fn then
-                    ch:push({ status = "ready", version = cleanVer, code = code })
+                    ch:push({ status = "ready", version = cVer, code = code })
                     return
                 end
             end
@@ -2259,8 +2265,11 @@ function love.update(dt)
     -- Poll silent background auto-updater channel (non-blocking)
     if S.updateChannel then
         local msg = S.updateChannel:pop()
-        if msg then
-            if msg.status == "ready" and msg.code and msg.version then
+        while msg do
+            if msg.status == "updating" then
+                S.updateState = "updating"
+                S.updateVersion = msg.version
+            elseif msg.status == "ready" and msg.code and msg.version then
                 local okG = love.filesystem.write("updated_game.lua", msg.code)
                 local okV = love.filesystem.write("updated_version.txt", msg.version)
                 if okG and okV then
@@ -2269,12 +2278,18 @@ function love.update(dt)
                 else
                     S.updateState = "offline"
                 end
+                S.updateChannel = nil
+                break
             elseif msg.status == "offline" then
                 S.updateState = "offline"
+                S.updateChannel = nil
+                break
             else
                 S.updateState = "uptodate"
+                S.updateChannel = nil
+                break
             end
-            S.updateChannel = nil
+            msg = S.updateChannel:pop()
         end
     end
 
@@ -3001,21 +3016,40 @@ local function drawTitleScreen()
 
     drawTracked("UP / DOWN + ENTER   OR   CLICK A BUTTON", S.fonts.tiny13, 0, 650, W, "center", C.ink, 1.0, { 1, 1, 1, 0.7 }, 1)
 
-    -- Subtle frosted version & auto-update badge (bottom-left)
-    local isReady = (S.updateState == "ready" and S.updateVersion)
+    -- Clear frosted auto-updater status pill (bottom-left)
+    local isUpdating = (S.updateState == "checking" or S.updateState == "updating")
+    local isReady = (S.updateState == "ready" and S.updateVersion ~= nil)
     local isOffline = (S.updateState == "offline")
-    local bTxt = isReady
-        and ("Update v" .. S.updateVersion .. " downloaded — Click to Restart & Apply")
-        or (isOffline and ("v" .. LOCAL_VERSION .. "  •  Offline") or ("v" .. LOCAL_VERSION .. "  •  Up to date"))
+    local bTxt
+    if isReady then
+        bTxt = "v" .. S.updateVersion .. " ready  •  Restart to update"
+    elseif isUpdating then
+        bTxt = "v" .. LOCAL_VERSION .. "  •  Updating..."
+    elseif isOffline then
+        bTxt = "v" .. LOCAL_VERSION .. "  •  Offline"
+    else
+        bTxt = "v" .. LOCAL_VERSION .. "  •  Up to date"
+    end
     local tw = S.fonts.tiny13:getWidth(bTxt)
     local bx, by, bw, bh = 22, H - 54, tw + 46, 34
     S.updateRect = { x = bx, y = by, w = bw, h = bh }
     local hovering = isReady and (S.mx >= bx and S.mx <= bx + bw and S.my >= by and S.my <= by + bh)
-    local bg = isReady and (hovering and C.mint or C.newsYellow) or { 0.99, 0.98, 0.95 }
-    local dotCol = isReady and (hovering and { 1, 1, 1 } or C.newsRed) or (isOffline and C.stone or C.mint)
-    local txtCol = (isReady and hovering) and { 1, 1, 1 } or C.ink
-    drawGlassPill(bx, by, bw, bh, 17, bg, isReady and 0.96 or 0.88, isReady and 4 or 2, isReady and C.ink or { C.ink[1], C.ink[2], C.ink[3], 0.25 })
-    setColor(dotCol); love.graphics.circle("fill", bx + 17, by + bh / 2, 4.5)
+    local bg = isReady and (hovering and C.newsYellow or C.mint) or { 0.99, 0.98, 0.95 }
+    local border = isReady and C.ink or (isUpdating and C.blockie or { C.ink[1], C.ink[2], C.ink[3], 0.25 })
+    local txtCol = isReady and (hovering and C.ink or { 1, 1, 1 }) or C.ink
+    drawGlassPill(bx, by, bw, bh, 17, bg, isReady and 0.98 or 0.90, isReady and 4 or 2, border)
+    if isUpdating then
+        local pulse = 0.5 + 0.5 * math.sin(S.t * 6.5)
+        local dCol = { lerp(C.blockie[1], C.gold[1], pulse), lerp(C.blockie[2], C.gold[2], pulse), lerp(C.blockie[3], C.gold[3], pulse) }
+        setColor(dCol, 0.28); love.graphics.circle("fill", bx + 17, by + bh / 2, 7.5 + pulse * 1.5)
+        setColor(dCol); love.graphics.circle("fill", bx + 17, by + bh / 2, 4.5)
+    elseif isReady then
+        setColor(hovering and C.newsRed or C.newsYellow); love.graphics.circle("fill", bx + 17, by + bh / 2, 4.8)
+    elseif isOffline then
+        setColor(C.stone); love.graphics.circle("fill", bx + 17, by + bh / 2, 4.5)
+    else
+        setColor(C.mint); love.graphics.circle("fill", bx + 17, by + bh / 2, 4.5)
+    end
     love.graphics.setFont(S.fonts.tiny13); setColor(txtCol)
     love.graphics.print(bTxt, bx + 29, by + 9)
 
