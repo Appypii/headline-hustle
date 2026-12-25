@@ -1,0 +1,504 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Headline Hustle — Download for Windows</title>
+  <meta name="description" content="Snap the chaos. Shape the town. A 16-chapter editorial cartoon satire built in LÖVE 11.5 with live Jumbotron snapshots, a talking News Anchor, adaptive music, and silent auto-updates.">
+  <style>
+    :root {
+      --paper: #f6f2e9;
+      --paper-deep: #ebe5d8;
+      --card: rgba(255, 253, 246, 0.78);
+      --card-solid: #fffdf6;
+      --ink: #1d1b18;
+      --ink-soft: rgba(29, 27, 24, 0.72);
+      --ink-faint: rgba(29, 27, 24, 0.14);
+      --news-red: #e02e29;
+      --news-yellow: #fcd624;
+      --mint: #2fb872;
+      --mint-dark: #21965b;
+      --blockie: #54a6eb;
+      --radius-lg: 28px;
+      --radius-md: 18px;
+      --radius-pill: 999px;
+      --shadow-lg: 0 24px 60px rgba(29, 27, 24, 0.10), 0 4px 14px rgba(29, 27, 24, 0.06);
+      --shadow-sm: 0 8px 22px rgba(29, 27, 24, 0.07);
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      color: var(--ink);
+      font: 100%/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background:
+        radial-gradient(960px 620px at 14% 8%, rgba(252, 214, 36, 0.24), transparent 62%),
+        radial-gradient(860px 580px at 88% 12%, rgba(84, 166, 235, 0.20), transparent 60%),
+        radial-gradient(900px 640px at 52% 96%, rgba(47, 184, 114, 0.16), transparent 64%),
+        var(--paper);
+      min-height: 100vh;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Subtle editorial newsprint dot grain */
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      background-image: radial-gradient(rgba(29, 27, 24, 0.055) 1px, transparent 1px);
+      background-size: 22px 22px;
+      z-index: 0;
+    }
+
+    .wrap {
+      position: relative;
+      z-index: 1;
+      max-width: 1040px;
+      margin: 0 auto;
+      padding: 28px 22px 64px;
+    }
+
+    /* Floating translucent top bar */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 18px;
+      border-radius: var(--radius-pill);
+      background: var(--card);
+      backdrop-filter: blur(20px) saturate(180%);
+      -webkit-backdrop-filter: blur(20px) saturate(180%);
+      border: 1.5px solid rgba(29, 27, 24, 0.10);
+      box-shadow: var(--shadow-sm), inset 0 1px 0 rgba(255, 255, 255, 0.72);
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 800;
+      font-size: 0.95rem;
+      letter-spacing: 0.02em;
+    }
+
+    .rec-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--news-red);
+      box-shadow: 0 0 0 4px rgba(224, 46, 41, 0.18);
+      animation: pulse 2s ease-in-out infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.65; transform: scale(0.92); }
+    }
+
+    .ver-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 14px;
+      border-radius: var(--radius-pill);
+      background: rgba(29, 27, 24, 0.06);
+      font-size: 0.82rem;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .ver-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--mint);
+    }
+
+    /* Hero Masthead Card */
+    .hero {
+      margin-top: 28px;
+      padding: clamp(32px, 5vw, 56px) clamp(24px, 5vw, 56px);
+      border-radius: var(--radius-lg);
+      background: var(--card);
+      backdrop-filter: blur(24px) saturate(180%);
+      -webkit-backdrop-filter: blur(24px) saturate(180%);
+      border: 2px solid var(--ink);
+      box-shadow: 10px 10px 0 rgba(29, 27, 24, 0.12), var(--shadow-lg), inset 0 1px 0 rgba(255, 255, 255, 0.85);
+      text-align: center;
+    }
+
+    .kicker {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 16px;
+      border-radius: var(--radius-pill);
+      background: var(--news-red);
+      color: #fff;
+      font-size: 0.78rem;
+      font-weight: 800;
+      letter-spacing: 0.10em;
+      text-transform: uppercase;
+      border: 1.5px solid var(--ink);
+    }
+
+    h1 {
+      margin: 18px 0 10px;
+      font-size: clamp(2.6rem, 6.8vw, 4.9rem);
+      font-weight: 900;
+      line-height: 0.98;
+      letter-spacing: -0.03em;
+      text-transform: uppercase;
+      color: var(--ink);
+    }
+
+    .tagline {
+      margin: 0 auto 18px;
+      font-size: clamp(1.15rem, 2.2vw, 1.45rem);
+      font-weight: 700;
+      color: var(--news-red);
+      letter-spacing: -0.01em;
+    }
+
+    .lede {
+      max-width: 640px;
+      margin: 0 auto 30px;
+      font-size: 1.05rem;
+      line-height: 1.6;
+      color: var(--ink-soft);
+    }
+
+    /* CTA Buttons */
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      padding: 16px 28px;
+      border-radius: var(--radius-pill);
+      font-size: 1.02rem;
+      font-weight: 800;
+      text-decoration: none;
+      border: 2px solid var(--ink);
+      cursor: pointer;
+      transition: transform 140ms cubic-bezier(0.2, 0.9, 0.2, 1), background-color 140ms ease, box-shadow 140ms ease;
+    }
+
+    .btn-primary {
+      background: var(--mint);
+      color: #fff;
+      box-shadow: 0 6px 0 rgba(29, 27, 24, 0.85), var(--shadow-sm);
+    }
+
+    .btn-primary:hover {
+      background: var(--mint-dark);
+      transform: translateY(-2px);
+      box-shadow: 0 8px 0 rgba(29, 27, 24, 0.85), 0 14px 28px rgba(33, 150, 91, 0.24);
+    }
+
+    .btn-primary:active {
+      transform: scale(0.97) translateY(2px);
+      box-shadow: 0 2px 0 rgba(29, 27, 24, 0.85);
+    }
+
+    .btn-secondary {
+      background: var(--card-solid);
+      color: var(--ink);
+      box-shadow: 0 4px 0 rgba(29, 27, 24, 0.14);
+    }
+
+    .btn-secondary:hover {
+      background: var(--news-yellow);
+      transform: translateY(-1px);
+    }
+
+    .btn-secondary:active {
+      transform: scale(0.97);
+    }
+
+    .meta-note {
+      margin: 18px 0 0;
+      font-size: 0.86rem;
+      font-weight: 600;
+      color: var(--ink-soft);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Two-step launch strip */
+    .steps-card {
+      margin-top: 24px;
+      padding: 20px 26px;
+      border-radius: var(--radius-md);
+      background: var(--news-yellow);
+      border: 2px solid var(--ink);
+      box-shadow: 6px 6px 0 rgba(29, 27, 24, 0.12);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+    }
+
+    .steps-label {
+      font-size: 0.78rem;
+      font-weight: 900;
+      letter-spacing: 0.10em;
+      text-transform: uppercase;
+      padding: 5px 12px;
+      border-radius: var(--radius-pill);
+      background: var(--ink);
+      color: var(--news-yellow);
+    }
+
+    .steps-text {
+      margin: 0;
+      flex: 1 1 320px;
+      font-size: 1rem;
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    /* Feature Grid */
+    .features {
+      margin-top: 26px;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(225px, 1fr));
+      gap: 18px;
+    }
+
+    .feature {
+      padding: 22px 22px 24px;
+      border-radius: var(--radius-md);
+      background: var(--card);
+      backdrop-filter: blur(18px) saturate(160%);
+      -webkit-backdrop-filter: blur(18px) saturate(160%);
+      border: 1.5px solid rgba(29, 27, 24, 0.14);
+      box-shadow: var(--shadow-sm), inset 0 1px 0 rgba(255, 255, 255, 0.75);
+    }
+
+    .feat-badge {
+      display: inline-block;
+      margin-bottom: 12px;
+      padding: 4px 11px;
+      border-radius: var(--radius-pill);
+      font-size: 0.74rem;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      border: 1.5px solid var(--ink);
+    }
+
+    .b-mint { background: #dff5e9; color: #16653e; }
+    .b-blue { background: #e1f0fc; color: #195384; }
+    .b-red  { background: #fce3e2; color: #9c1b17; }
+    .b-gold { background: #fef3c7; color: #7c5206; }
+
+    .feature h2 {
+      margin: 0 0 6px;
+      font-size: 1.08rem;
+      font-weight: 800;
+      letter-spacing: -0.01em;
+    }
+
+    .feature p {
+      margin: 0;
+      font-size: 0.93rem;
+      line-height: 1.5;
+      color: var(--ink-soft);
+    }
+
+    /* Moral takeaway banner */
+    .quote {
+      margin-top: 24px;
+      padding: 22px 26px;
+      border-radius: var(--radius-md);
+      background: var(--card);
+      border: 1.5px solid rgba(29, 27, 24, 0.14);
+      box-shadow: var(--shadow-sm);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .quote blockquote {
+      margin: 0;
+      font-size: 1rem;
+      font-weight: 600;
+      font-style: italic;
+      color: var(--ink);
+      max-width: 720px;
+    }
+
+    .quote span {
+      font-size: 0.80rem;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--ink-soft);
+    }
+
+    footer {
+      margin-top: 28px;
+      text-align: center;
+      font-size: 0.84rem;
+      color: var(--ink-soft);
+    }
+
+    footer a {
+      color: var(--ink);
+      font-weight: 700;
+      text-decoration-thickness: 1.5px;
+      text-underline-offset: 3px;
+    }
+
+    /* Accessibility preferences */
+    @media (prefers-reduced-motion: reduce) {
+      .rec-dot { animation: none; }
+      .btn { transition: background-color 120ms ease; }
+      .btn:hover, .btn:active { transform: none; }
+    }
+
+    @media (prefers-reduced-transparency: reduce) {
+      .topbar, .hero, .feature, .quote {
+        background: var(--card-solid);
+        backdrop-filter: none;
+        -webkit-backdrop-filter: none;
+      }
+    }
+
+    @media (prefers-contrast: more) {
+      .topbar, .feature, .quote {
+        border: 2px solid var(--ink);
+      }
+      .lede, .feature p, .meta-note, footer {
+        color: var(--ink);
+      }
+    }
+
+    @media (max-width: 600px) {
+      .topbar { flex-wrap: wrap; justify-content: center; }
+      .hero { box-shadow: 6px 6px 0 rgba(29, 27, 24, 0.12); }
+      .btn { width: 100%; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header class="topbar">
+      <div class="brand">
+        <span class="rec-dot" aria-hidden="true"></span>
+        <span>HEADLINE HUSTLE &middot; CHANNEL 4</span>
+      </div>
+      <div class="ver-pill" id="verPill" aria-live="polite">
+        <span class="ver-dot" aria-hidden="true"></span>
+        <span id="liveVersion">Latest: v1.0.0</span>
+      </div>
+    </header>
+
+    <main>
+      <section class="hero">
+        <div class="kicker">16-Chapter Story Campaign &middot; Zero External Assets</div>
+        <h1>Headline Hustle</h1>
+        <p class="tagline">Snap the chaos. Shape the town.</p>
+        <p class="lede">
+          Aim your camera viewfinder across a bustling cartoon plaza, slam wild snapshots onto the Giant Jumbotron, and watch Roundies and Blockies react in real time. Out-time cheeky photobombers, fact-check viral panic, and unlock the 16-chapter Hall of Fame Scrapbook.
+        </p>
+
+        <div class="actions">
+          <a class="btn btn-primary" href="./HeadlineHustle-Win64.zip" download>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+              <polyline points="7 10 12 15 17 10"/>
+              <line x1="12" y1="15" x2="12" y2="3"/>
+            </svg>
+            Download for Windows (64-bit .zip)
+          </a>
+          <a class="btn btn-secondary" id="releasesLink" href="https://github.com" target="_blank" rel="noopener">
+            GitHub Releases (Fallback)
+          </a>
+        </div>
+
+        <p class="meta-note">
+          Windows 10/11 (64-bit) &middot; Standalone .exe (no install required) &middot;
+          <span id="metaVersion">Version v1.0.0</span>
+        </p>
+      </section>
+
+      <section class="steps-card" aria-label="Quick start instructions">
+        <span class="steps-label">How to Launch</span>
+        <p class="steps-text">1. Unzip anywhere &bull; 2. Double-click <strong>HeadlineHustle.exe</strong> &mdash; auto-updates automatically!</p>
+      </section>
+
+      <section class="features" aria-label="Key features">
+        <article class="feature">
+          <span class="feat-badge b-mint">16 Chapters</span>
+          <h2>Escalating Story Mode</h2>
+          <p>From morning plaza trends and the Candy-Bank heist to UFO disco nights, stray pet takeovers, and the microwave burrito crisis.</p>
+        </article>
+
+        <article class="feature">
+          <span class="feat-badge b-red">Live Broadcast</span>
+          <h2>Jumbotron Snapshots</h2>
+          <p>Every click captures the scene onto a real-time plaza TV screen, immediately reshaping crowd behavior and headlines.</p>
+        </article>
+
+        <article class="feature">
+          <span class="feat-badge b-blue">On Air Audio</span>
+          <h2>Talking News Anchor</h2>
+          <p>A live cartoon anchor delivers 8–14 word TV reports with synthesized &ldquo;mum-mum-mum&rdquo; chatter and 6 adaptive music tracks.</p>
+        </article>
+
+        <article class="feature">
+          <span class="feat-badge b-gold">Always Fresh</span>
+          <h2>Silent Auto-Updates</h2>
+          <p>Launch once and stay current. Headline Hustle quietly checks for newer patches in the background without interrupting your play.</p>
+        </article>
+      </section>
+
+      <section class="quote">
+        <blockquote>&ldquo;Every lens is a megaphone&mdash;what you focus on becomes the culture. Choose truth, humor, and kindness over cheap outrage.&rdquo;</blockquote>
+        <span>Kindness vs. Chaos Press Rating</span>
+      </section>
+    </main>
+
+    <footer>
+      Built with 100% procedural art &amp; synthesized audio in L&Ouml;VE 11.5 &middot;
+      <a href="./version.txt">version.txt</a> &middot;
+      <a href="./game.lua">game.lua</a>
+    </footer>
+  </div>
+
+  <script>
+    (function () {
+      var liveEl = document.getElementById("liveVersion");
+      var metaEl = document.getElementById("metaVersion");
+      fetch("./version.txt", { cache: "no-store" })
+        .then(function (r) { return r.ok ? r.text() : Promise.reject(); })
+        .then(function (txt) {
+          var v = txt.trim();
+          if (/^\d+\.\d+\.\d+$/.test(v)) {
+            liveEl.textContent = "Latest: v" + v;
+            metaEl.textContent = "Version v" + v;
+          }
+        })
+        .catch(function () { /* keep fallback v1.0.0 */ });
+    })();
+  </script>
+</body>
+</html>
