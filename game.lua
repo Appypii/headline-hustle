@@ -4,7 +4,7 @@
 -- =============================================================================
 
 local LOCAL_VERSION = "1.1.0"
-local UPDATE_BASE_URL = "https://githubusercontent.com" -- Point to your published GitHub Pages / raw folder URL
+local UPDATE_BASE_URL = "https://raw.githubusercontent.com/Appypii/headline-hustle/main"
 
 -- Strict numeric semver parser (ignores HTML/error payloads from curl)
 local function isNewerVersion(remoteVer, localVer)
@@ -988,10 +988,15 @@ local function startBackgroundUpdateCheck()
             return body
         end
         local base = baseUrl:gsub("/+$", "")
-        local rawVer = fetch(base .. "/version.txt")
+        local cb = "?t=" .. tostring(os.time())
+        local rawVer = fetch(base .. "/version.txt" .. cb)
         local cleanVer = rawVer and rawVer:match("^%s*(%d+%.%d+%.%d+)%s*$")
-        if cleanVer and isNewer(cleanVer, localVer) then
-            local code = fetch(base .. "/game.lua")
+        if not cleanVer then
+            ch:push({ status = "offline" })
+            return
+        end
+        if isNewer(cleanVer, localVer) then
+            local code = fetch(base .. "/game.lua" .. cb)
             if code and #code > 1000 and code:find("love%.load") and code:find("love%.draw") then
                 local fn = loadstring(code)
                 if fn then
@@ -999,6 +1004,8 @@ local function startBackgroundUpdateCheck()
                     return
                 end
             end
+            ch:push({ status = "offline" })
+            return
         end
         ch:push({ status = "uptodate" })
     ]]
@@ -2260,8 +2267,10 @@ function love.update(dt)
                     S.updateState = "ready"
                     S.updateVersion = msg.version
                 else
-                    S.updateState = "uptodate"
+                    S.updateState = "offline"
                 end
+            elseif msg.status == "offline" then
+                S.updateState = "offline"
             else
                 S.updateState = "uptodate"
             end
@@ -2290,13 +2299,6 @@ function love.update(dt)
         fl.life = fl.life - dt
         fl.y = math.max(92, fl.y - 34 * dt)
         if fl.life <= 0 then table.remove(S.floaters, i) end
-    end
-
-    -- Update Achievement toast notifications
-    for i = #S.toasts, 1, -1 do
-        local ts = S.toasts[i]
-        ts.age = ts.age + dt
-        if ts.age >= ts.duration then table.remove(S.toasts, i) end
     end
 
     -- Update Achievement toast notifications
@@ -2933,15 +2935,16 @@ local function drawTitleScreen()
 
     -- Subtle frosted version & auto-update badge (bottom-left)
     local isReady = (S.updateState == "ready" and S.updateVersion)
+    local isOffline = (S.updateState == "offline")
     local bTxt = isReady
         and ("Update v" .. S.updateVersion .. " downloaded — Click to Restart & Apply")
-        or  ("v" .. LOCAL_VERSION .. "  •  Up to date")
+        or (isOffline and ("v" .. LOCAL_VERSION .. "  •  Offline") or ("v" .. LOCAL_VERSION .. "  •  Up to date"))
     local tw = S.fonts.tiny13:getWidth(bTxt)
     local bx, by, bw, bh = 22, H - 54, tw + 46, 34
     S.updateRect = { x = bx, y = by, w = bw, h = bh }
     local hovering = isReady and (S.mx >= bx and S.mx <= bx + bw and S.my >= by and S.my <= by + bh)
     local bg = isReady and (hovering and C.mint or C.newsYellow) or { 0.99, 0.98, 0.95 }
-    local dotCol = isReady and (hovering and { 1, 1, 1 } or C.newsRed) or C.mint
+    local dotCol = isReady and (hovering and { 1, 1, 1 } or C.newsRed) or (isOffline and C.stone or C.mint)
     local txtCol = (isReady and hovering) and { 1, 1, 1 } or C.ink
     drawGlassPill(bx, by, bw, bh, 17, bg, isReady and 0.96 or 0.88, isReady and 4 or 2, isReady and C.ink or { C.ink[1], C.ink[2], C.ink[3], 0.25 })
     setColor(dotCol); love.graphics.circle("fill", bx + 17, by + bh / 2, 4.5)
