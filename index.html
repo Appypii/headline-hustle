@@ -122,13 +122,180 @@
       min-height: 36px;
       padding: 6px 14px;
       border-radius: var(--radius-pill);
+      border: 1.5px solid rgba(29, 27, 24, 0.14);
       background: rgba(29, 27, 24, 0.06);
-      font-size: 0.82rem;
-      font-weight: 700;
+      color: var(--ink);
+      font: 700 0.82rem/1 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
       letter-spacing: 0.01em;
       font-variant-numeric: tabular-nums;
       white-space: nowrap;
+      cursor: pointer;
+      transition: transform 120ms ease, background-color 140ms ease, border-color 140ms ease;
     }
+
+    .ver-pill:hover {
+      background: var(--news-yellow);
+      border-color: var(--ink);
+      transform: translateY(-1px);
+    }
+
+    .ver-pill:active { transform: scale(0.97); }
+
+    /* Version History Audit Log Modal */
+    .vh-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      background: rgba(29, 27, 24, 0.56);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+    }
+
+    .vh-backdrop.open { display: flex; }
+
+    .vh-modal {
+      width: min(720px, 100%);
+      max-height: min(82vh, 660px);
+      display: flex;
+      flex-direction: column;
+      border-radius: 26px;
+      background: var(--card-solid);
+      border: 2.5px solid var(--ink);
+      box-shadow: 10px 10px 0 rgba(29, 27, 24, 0.18), 0 28px 70px rgba(0, 0, 0, 0.28);
+      overflow: hidden;
+    }
+
+    .vh-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 18px 22px;
+      border-bottom: 1.5px solid rgba(29, 27, 24, 0.12);
+      background: var(--paper);
+    }
+
+    .vh-kicker {
+      display: block;
+      font-size: 0.72rem;
+      font-weight: 800;
+      letter-spacing: 0.11em;
+      text-transform: uppercase;
+      color: var(--news-red);
+      margin-bottom: 2px;
+    }
+
+    .vh-title {
+      margin: 0;
+      font-size: 1.38rem;
+      font-weight: 900;
+      letter-spacing: -0.02em;
+      color: var(--ink);
+    }
+
+    .vh-close {
+      width: 38px;
+      height: 38px;
+      border-radius: 50%;
+      border: 2px solid var(--ink);
+      background: var(--card-solid);
+      color: var(--ink);
+      font: 800 18px/1 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex: 0 0 38px;
+      transition: background-color 120ms ease, transform 100ms ease;
+    }
+
+    .vh-close:hover { background: var(--news-red); color: #fff; }
+    .vh-close:active { transform: scale(0.94); }
+
+    .vh-body {
+      padding: 18px 22px 22px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .vh-entry {
+      padding: 15px 16px;
+      border-radius: 18px;
+      background: var(--paper);
+      border: 1.5px solid rgba(29, 27, 24, 0.16);
+    }
+
+    .vh-entry.latest {
+      background: #fff9df;
+      border: 2px solid var(--ink);
+    }
+
+    .vh-entry-head {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+
+    .vh-ver {
+      font-size: 1.05rem;
+      font-weight: 900;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.01em;
+    }
+
+    .vh-latest-chip {
+      font-size: 0.68rem;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: var(--news-red);
+      color: #fff;
+      border: 1.5px solid var(--ink);
+    }
+
+    .vh-list {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .vh-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      font-size: 0.92rem;
+      line-height: 1.48;
+      color: var(--ink);
+    }
+
+    .tag-chip {
+      flex: 0 0 auto;
+      margin-top: 2px;
+      padding: 2px 8px;
+      border-radius: 6px;
+      font-size: 0.68rem;
+      font-weight: 900;
+      letter-spacing: 0.06em;
+      border: 1.5px solid var(--ink);
+      white-space: nowrap;
+    }
+
+    .tag-new { background: #dff5e9; color: #16653e; }
+    .tag-fix { background: #fce3e2; color: #9c1b17; }
+    .tag-polish { background: #e1f0fc; color: #195384; }
 
     .ver-dot {
       width: 7px;
@@ -477,10 +644,10 @@
         <span>HEADLINE HUSTLE &middot; CHANNEL 4</span>
       </div>
       <div class="top-right">
-        <div class="ver-pill" id="verPill" aria-live="polite">
+        <button class="ver-pill" id="verPill" type="button" aria-haspopup="dialog" aria-controls="vhBackdrop" aria-live="polite" title="View Version History">
           <span class="ver-dot" aria-hidden="true"></span>
-          <span id="liveVersion">Latest: v1.2.0</span>
-        </div>
+          <span id="liveVersion">Latest: v1.2.2</span>
+        </button>
       </div>
     </header>
 
@@ -510,7 +677,7 @@
           </svg>
         </div>
 
-        <div><span class="kicker">16-Chapter Story Campaign &middot; Zero External Assets</span></div>
+        <div><span class="kicker">20-Chapter Story Campaign &middot; Season 2: The Encore</span></div>
         <h1>Headline Hustle</h1>
         <p class="tagline">Snap the chaos. Shape the town.</p>
         <p class="lede">
@@ -540,7 +707,7 @@
 
         <p class="meta-note">
           Instant WebGL/Canvas Play (iOS, Android, Mac, Linux, Windows) &middot; Standalone Win64 <code>.exe</code> &middot;
-          <span id="metaVersion">Version v1.2.0</span>
+          <span id="metaVersion">Version v1.2.2</span>
         </p>
       </section>
 
@@ -549,11 +716,11 @@
         <p class="steps-text">1. Unzip <strong>HeadlineHustle-Win64.zip</strong> anywhere &bull; 2. Double-click <strong>HeadlineHustle.exe</strong> &mdash; auto-updates automatically! (Press <strong>F11</strong> for Fullscreen.)</p>
       </section>
 
-      <section class="features" aria-label="v1.2.0 features">
+      <section class="features" aria-label="v1.2.2 features">
         <article class="feature">
-          <span class="feat-badge b-mint">16 Chapters + Sandbox</span>
-          <h2>Story &amp; Endless Plaza</h2>
-          <p>Play all 16 comedic chapters (Candy-Bank heist, UFO disco, microwave burrito crisis) or jump into timer-free Endless Plaza Sandbox.</p>
+          <span class="feat-badge b-mint">20 Chapters + Sandbox</span>
+          <h2>Story &amp; Season 2 Encore</h2>
+          <p>Play all 20 chapters—including the Deepfake Mayor, Plaza Blackout, Bake-Off War, and Time Capsule Festival—plus Endless Sandbox.</p>
         </article>
 
         <article class="feature">
@@ -581,9 +748,9 @@
         </article>
 
         <article class="feature">
-          <span class="feat-badge b-gold">Always Fresh</span>
-          <h2>Silent Auto-Updates</h2>
-          <p>The Windows desktop edition quietly checks for newer patches in the background with a clear status pill and one-click restart.</p>
+          <span class="feat-badge b-gold">Polished Feel</span>
+          <h2>Haptics, Marquee &amp; Updates</h2>
+          <p>Smooth scrolling Jumbotron ticker, mobile vibration feedback, Space/Enter shortcuts, and silent Windows auto-updates.</p>
         </article>
       </section>
 
@@ -602,10 +769,101 @@
     </footer>
   </div>
 
+  <div class="vh-backdrop" id="vhBackdrop" role="dialog" aria-modal="true" aria-labelledby="vhTitle">
+    <div class="vh-modal">
+      <div class="vh-head">
+        <div>
+          <span class="vh-kicker">Editorial Audit Log</span>
+          <h2 class="vh-title" id="vhTitle">Version History</h2>
+        </div>
+        <button class="vh-close" id="vhClose" type="button" aria-label="Close Version History">&times;</button>
+      </div>
+      <div class="vh-body" id="vhBody"></div>
+    </div>
+  </div>
+
   <script>
     (function () {
+      var CHANGELOG = [
+        {
+          ver: "v1.2.2",
+          latest: true,
+          items: [
+            { tag: "NEW", text: "In-game & web Version History audit log + one-time \"What's New\" popup on update." }
+          ]
+        },
+        {
+          ver: "v1.2.1",
+          items: [
+            { tag: "NEW", text: "Season 2: The Encore (Chapters 17\u201320), 5x4 Chapter Select, 3-page Scrapbook, Space/Enter shortcuts, mobile haptics." },
+            { tag: "FIX", text: "\"1 SNAP\" singular grammar." },
+            { tag: "POLISH", text: "Scrolling Jumbotron headline ticker." }
+          ]
+        },
+        {
+          ver: "v1.2.0",
+          items: [
+            { tag: "NEW", text: "Instant Web Edition (PC/tablet/mobile), 4 dynamic weather moods, 6 procedural music tracks, PNG Scrapbook export, silent GitHub auto-updater." }
+          ]
+        },
+        {
+          ver: "v1.0.0",
+          items: [
+            { tag: "NEW", text: "Core camera loop, 16-chapter story campaign, Endless Plaza Sandbox, 8 Press Achievements." }
+          ]
+        }
+      ];
+
       var isTouch = ("ontouchstart" in window) || (navigator.maxTouchPoints > 0) || /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
       if (isTouch) document.documentElement.classList.add("is-touch");
+
+      var vhBody = document.getElementById("vhBody");
+      CHANGELOG.forEach(function (entry) {
+        var card = document.createElement("article");
+        card.className = "vh-entry" + (entry.latest ? " latest" : "");
+        var head = document.createElement("div");
+        head.className = "vh-entry-head";
+        var vEl = document.createElement("span");
+        vEl.className = "vh-ver";
+        vEl.textContent = entry.ver;
+        head.appendChild(vEl);
+        if (entry.latest) {
+          var badge = document.createElement("span");
+          badge.className = "vh-latest-chip";
+          badge.textContent = "Latest";
+          head.appendChild(badge);
+        }
+        card.appendChild(head);
+
+        var list = document.createElement("ul");
+        list.className = "vh-list";
+        entry.items.forEach(function (it) {
+          var li = document.createElement("li");
+          li.className = "vh-item";
+          var chip = document.createElement("span");
+          chip.className = "tag-chip tag-" + it.tag.toLowerCase();
+          chip.textContent = "[" + it.tag + "]";
+          var txt = document.createElement("span");
+          txt.textContent = it.text;
+          li.appendChild(chip);
+          li.appendChild(txt);
+          list.appendChild(li);
+        });
+        card.appendChild(list);
+        vhBody.appendChild(card);
+      });
+
+      var verPill = document.getElementById("verPill");
+      var vhBackdrop = document.getElementById("vhBackdrop");
+      var vhClose = document.getElementById("vhClose");
+      function openHistory() { vhBackdrop.classList.add("open"); vhClose.focus(); }
+      function closeHistory() { vhBackdrop.classList.remove("open"); }
+      verPill.addEventListener("click", openHistory);
+      vhClose.addEventListener("click", closeHistory);
+      vhBackdrop.addEventListener("click", function (e) { if (e.target === vhBackdrop) closeHistory(); });
+      window.addEventListener("keydown", function (e) {
+        if (e.key === "Escape" && vhBackdrop.classList.contains("open")) closeHistory();
+      });
 
       var liveEl = document.getElementById("liveVersion");
       var metaEl = document.getElementById("metaVersion");
@@ -618,7 +876,7 @@
             metaEl.textContent = "Version v" + v;
           }
         })
-        .catch(function () { /* keep fallback v1.2.0 */ });
+        .catch(function () { /* keep fallback v1.2.2 */ });
     })();
   </script>
 </body>

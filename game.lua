@@ -1,9 +1,9 @@
 -- =============================================================================
--- Headline Hustle  (16-Chapter Story Campaign)
+-- Headline Hustle  (20-Chapter Story Campaign)
 -- A comedic, zero-asset editorial cartoon satire for LÖVE 11.5
 -- =============================================================================
 
-local LOCAL_VERSION = "1.2.0"
+local LOCAL_VERSION = "1.2.2"
 local UPDATE_BASE_URL = "https://raw.githubusercontent.com/Appypii/headline-hustle/main"
 
 -- Trim whitespace & UTF-8 BOM, then compare major.minor.patch as integers
@@ -227,7 +227,7 @@ local function loadSystemFont(paths, size, lineHeight)
 end
 
 -- =============================================================================
--- 2. GAME DATA: 16-STAGE STORY CAMPAIGN & TRENDS
+-- 2. GAME DATA: 20-STAGE STORY CAMPAIGN & TRENDS
 -- =============================================================================
 local DATA = {
     -- Endless Plaza Sandbox mode (all events mixed, no timer, persistent high hype)
@@ -248,7 +248,7 @@ local DATA = {
         { id = "close_encounter",     title = "Close Encounter",     desc = "Photograph the UFO or a tin-foil hat moonwalker.",                col = C.alien,   icon = "ufo" },
         { id = "pulitzer_paws",       title = "Pulitzer Paws",       desc = "Capture 3 or more cats & puppies in a single frame.",             col = C.pink,    icon = "paw" },
         { id = "untouchable_lens",    title = "Untouchable Lens",    desc = "Complete any chapter with zero photobombs and zero boring shots.", col = C.blockie, icon = "star" },
-        { id = "kindness_ambassador", title = "Kindness Ambassador", desc = "Finish the 16-chapter story with a high Kindness rating.",        col = C.gold,    icon = "heart" },
+        { id = "kindness_ambassador", title = "Kindness Ambassador", desc = "Finish the 20-chapter story with a high Kindness rating.",        col = C.gold,    icon = "heart" },
         { id = "press_legend",        title = "Press Legend",        desc = "Reach 500+ Hype in Endless Plaza Sandbox mode.",                  col = C.violet,  icon = "crown" },
     },
 
@@ -268,7 +268,11 @@ local DATA = {
         { id = 13, name = "MAYOR DEBATE CIRCUS",      sub = "Roundie vs. Blockie",     intro = "Rival mayors trade wild promises across twin podiums. Capture their theatrics and the fair-play handshake.",       lesson = "Civility Lesson: Conflict gets quick clicks, yet common ground is what actually serves a town.",                 timer = 72, startHype = 38, drain = 4.0, goal = 135, bombers = 2, folx = 24, mode = "hype",  music = "lounge", accent = C.blockie, hasDebate = true },
         { id = 14, name = "HERO COSTUME CRAZE",       sub = "Cardboard Justice",       intro = "Inspired by your headlines, citizens don cardboard capes. Catch heroic poses and inevitable cape trips.",         lesson = "Empathy Lesson: People mirror the heroes they see on screen — reward heart over bravado.",                       timer = 70, startHype = 38, drain = 4.2, goal = 140, bombers = 3, folx = 26, mode = "hype",  music = "dance",  accent = C.violet, hasHeroes = true },
         { id = 15, name = "THE DOUBLE CRISIS",        sub = "Meteor & Glitch",         intro = "The Jumbotron glitches as a cardboard meteor approaches. Frame the Alien-President pinata reveal to save town.",  lesson = "Fact-Check Lesson: When headlines glitch and fear peaks, check the source before repeating the storm.",          timer = 80, startHype = 100, drain = 1.6, goal = 0, bombers = 3, folx = 24, mode = "panic", music = "crisis", accent = C.newsRed, hasDoubleCrisis = true },
-        { id = 16, name = "GRAND VIRAL FINALE",       sub = "All-Star Broadcast",      intro = "Every character returns for one final live broadcast. Reach 150 Hype to unlock the Hall of Fame Scrapbook.",       lesson = "The Big Picture: Every lens is a megaphone — use yours to lift truth, humor, and kindness.",                     timer = 82, startHype = 42, drain = 4.8, goal = 150, bombers = 3, folx = 28, mode = "hype",  music = "dance",  accent = C.gold, isFinale = true },
+        { id = 16, name = "GRAND VIRAL FINALE",       sub = "All-Star Broadcast",      intro = "Every character returns for one final live broadcast. Reach 150 Hype to launch Season 2: The Encore!",             lesson = "The Big Picture: Every lens is a megaphone — use yours to lift truth, humor, and kindness.",                     timer = 82, startHype = 42, drain = 4.8, goal = 150, bombers = 3, folx = 28, mode = "hype",  music = "dance",  accent = C.gold, isFinale = true },
+        { id = 17, name = "THE DEEPFAKE MAYOR",       sub = "Robot Impostor",          intro = "A cardboard robot impostor is spreading fake announcements. Snap its loose power cord or the real Mayor helping out!", lesson = "Fact-Check Lesson: Always verify suspicious voices — check the source and unplug the hoax.",                    timer = 76, startHype = 40, drain = 3.8, goal = 140, bombers = 3, folx = 24, mode = "hype",  music = "heist",  accent = C.blockie, hasDeepfake = true },
+        { id = 18, name = "THE PLAZA BLACKOUT",       sub = "Lights Out",              intro = "A starry-night outage kills the Jumbotron and spikes panic! Snap shared lanterns and the bike generator to restore power.", lesson = "Community Lesson: When the big screen goes dark, neighbors sharing small lights brighten the whole square.", timer = 82, startHype = 100, drain = 1.4, goal = 0, bombers = 2, folx = 24, mode = "panic", music = "crisis", accent = C.newsYellow, hasBlackout = true },
+        { id = 19, name = "THE BAKE-OFF WAR",         sub = "Donuts vs. Brownies",     intro = "Roundies (donuts) and Blockies (brownies) launch a pastry rivalry. Snap cross-tribe treat trades to unite the plaza!", lesson = "Empathy Lesson: Turning neighbors into rivals gets clicks; sharing the table builds a community.",               timer = 74, startHype = 40, drain = 4.0, goal = 145, bombers = 3, folx = 26, mode = "hype",  music = "lounge", accent = C.pink, hasBakeoff = true },
+        { id = 20, name = "TIME CAPSULE FESTIVAL",    sub = "Season 2 Finale",         intro = "Sheriff, reformed Bandits, Stray Puppy, and Disco UFO reunite at Golden Sunset! Reach 160 Hype for the 20-Chapter Scrapbook.", lesson = "Season 2 Finale: Remember the best moments you framed — kindness and truth always age the best.",              timer = 86, startHype = 46, drain = 4.6, goal = 160, bombers = 3, folx = 28, mode = "hype",  music = "dance",  accent = C.gold, isFestival = true, isFinale = true, hasUFO = true, hasPets = true },
     },
 
     trends = {
@@ -620,6 +624,78 @@ local DATA = {
             },
             sub = "Frame a speech bubble or featured character.",
         },
+        cordplug = {
+            id = "cordplug", label = "UNPLUGGED FAKE", tag = "FACT-CHECK", color = C.mint, hype = 44, panicDelta = -20,
+            headlines = {
+                "EXPOSED LIVE: Cardboard Deepfake Mayor caught with loose sparking power cord!",
+                "FACT-CHECK WIN: Duct-tape impostor shuts down mid-speech as town laughs aloud!",
+                "HOAX UNPLUGGED: Suspiciously boxy politician runs on two AA batteries and tape!",
+                "SOURCE CHECK: Viewers cheer as camera crew spots fake Mayor trailing an extension cord!",
+                "TRUTH ALERT: Glitchy robot announcement traced directly to cardboard recycling bin!",
+                "BUSTED ON AIR: Real citizens always beat recycled talking-box rumors!",
+            },
+            sub = "Loose power cord exposes the robot hoax.",
+        },
+        realmayor = {
+            id = "realmayor", label = "REAL LEADERSHIP", tag = "TRUTH", color = C.blockie, hype = 40, panicDelta = -18,
+            headlines = {
+                "REAL DEAL: Genuine Mayor skips spotlights to help carry groceries across square!",
+                "TRUTH WINS: Calm kindness easily defeats flashy robot impostor announcements!",
+                "LIVE INTEGRITY: Real Mayor checks in on worried neighbors instead of chasing cameras!",
+                "QUIET EXAMPLE: Honest service speaks louder than any loud cardboard loudspeaker!",
+                "GOOD NEWS: Town cheers real leader who listens first and shouts never!",
+                "FACT-CHECKED: Authentic smiles cannot be faked by cardboard gears or buzzers!",
+            },
+            sub = "The real Mayor quietly helps neighbors.",
+        },
+        bikegen = {
+            id = "bikegen", label = "BIKE GENERATOR", tag = "TEAMWORK", color = C.newsYellow, hype = 46, panicDelta = -38,
+            headlines = {
+                "POWER RESTORED: Neighbors pedal tandem bike generator to reboot the Jumbotron!",
+                "BRIGHT IDEA: Teamwork turns a pitch-black outage into an unforgettable night!",
+                "GRID SAVED: Spinning bicycle pedals send warm golden light back across the square!",
+                "COMMUNITY SPARK: Whole plaza cheers as Channel 4 flickers happily back online!",
+                "PEDAL POWER: Who needs power plants when Roundies and Blockies team up together!",
+                "LIGHTS BACK ON: Shared effort beats blackout panic in record-setting time!",
+            },
+            sub = "Pedaling together lights the whole plaza.",
+        },
+        lantern = {
+            id = "lantern", label = "LANTERN GLOW", tag = "UNITY", color = C.orange, hype = 36, panicDelta = -28,
+            headlines = {
+                "GLOWING HOPE: Roundies and Blockies share warm paper lanterns in the blackout!",
+                "STARRY CALM: Fireflies and lanterns gently erase panic across the town square!",
+                "WARM LIGHT: Neighbors gather under tiny paper glows to tell cheerful stories!",
+                "BLACKOUT BEAUTY: Power outage reveals brightest stars anyone has seen in years!",
+                "GENTLE SHINE: One small lantern passed to a friend steadies the entire crowd!",
+                "NIGHT PEACE: Turning off the screen reminds everyone to look at each other!",
+            },
+            sub = "Small lights steady a nervous crowd.",
+        },
+        bakefight = {
+            id = "bakefight", label = "BAKERY BRAWL", tag = "RIVALRY", color = C.orange, hype = 30, panicDelta = 6,
+            headlines = {
+                "FOOD FIGHT: Glazed donuts and fudge brownies collide in plaza Bake-Off War!",
+                "CRUMB REPORT: Frosted rivalry threatens to divide the afternoon picnic tables!",
+                "PASTRY DRAMA: Bakers fiercely debate sprinkles versus walnuts live on television!",
+                "SWEET FEUD: Flying frosting sparks dramatic gasps from hungry bystanders!",
+                "OVEN ALERT: Friendly contest heats up once rival aprons enter the spotlight!",
+                "BAKE-OFF BUZZ: Camera crew dodges airborne powdered sugar near the fountain!",
+            },
+            sub = "Sprinkles fly across rival pastry tables.",
+        },
+        treattrade = {
+            id = "treattrade", label = "TREAT TRUCE", tag = "HARMONY", color = C.pink, hype = 46, panicDelta = -22,
+            headlines = {
+                "SWEET PEACE: Roundies and Blockies trade donuts for brownies and call a truce!",
+                "DELICIOUS UNITY: Best bite in town combines glazed frosting with warm fudge!",
+                "PICNIC TRIUMPH: Former bake-off rivals share one giant table beneath the trees!",
+                "HEARTWARMING: Powdered sugar truce melts away hours of silly pastry arguing!",
+                "TASTE TEST: Judges officially declare friendship the winning flavor of the day!",
+                "ALL TOGETHER: Plates pass across the fountain until every single crumb is shared!",
+            },
+            sub = "Donuts meet brownies at one shared table.",
+        },
         umbrella = {
             id = "umbrella", label = "UMBRELLA STYLE", tag = "RAINY DAY", color = C.blockie, hype = 30, panicDelta = -18,
             headlines = {
@@ -902,14 +978,47 @@ local S = {
         highestUnlocked = 1,
         endlessHigh = 0,
         bestStreak = 0,
+        lastSeenVersion = "",
+    },
+    changelogScroll = 0,
+    changelogMaxScroll = 0,
+    changelogFrom = "title",
+}
+
+local CHANGELOG = {
+    {
+        ver = "v1.2.2", latest = true,
+        items = {
+            { tag = "NEW", text = "In-game & web Version History audit log + one-time \"What's New\" popup on update." },
+        },
+    },
+    {
+        ver = "v1.2.1",
+        items = {
+            { tag = "NEW", text = "Season 2: The Encore (Chapters 17–20), 5x4 Chapter Select, 3-page Scrapbook, Space/Enter shortcuts, mobile haptics." },
+            { tag = "FIX", text = "\"1 SNAP\" singular grammar." },
+            { tag = "POLISH", text = "Scrolling Jumbotron headline ticker." },
+        },
+    },
+    {
+        ver = "v1.2.0",
+        items = {
+            { tag = "NEW", text = "Instant Web Edition (PC/tablet/mobile), 4 dynamic weather moods, 6 procedural music tracks, PNG Scrapbook export, silent GitHub auto-updater." },
+        },
+    },
+    {
+        ver = "v1.0.0",
+        items = {
+            { tag = "NEW", text = "Core camera loop, 16-chapter story campaign, Endless Plaza Sandbox, 8 Press Achievements." },
+        },
     },
 }
 
 local WEATHER_CYCLE = { "sunny", "sunset", "rain", "night" }
 local STAGE_WEATHER = {
-    [4] = "sunset", [9] = "sunset", [13] = "sunset",
+    [4] = "sunset", [9] = "sunset", [13] = "sunset", [17] = "sunset", [20] = "sunset",
     [8] = "rain",   [10] = "rain",
-    [6] = "night",  [7] = "night",  [15] = "night", [16] = "night",
+    [6] = "night",  [7] = "night",  [15] = "night", [16] = "night", [18] = "night",
 }
 
 local function curWeather()
@@ -954,15 +1063,18 @@ local PRESS_KIND = {
     wholesome = true, music = true, burrito = true, alien = true,
     pets = true, truckfix = true, handshake = true, pinata = true,
     festival = true, bust = true, vipslip = true, hero = true, umbrella = true,
+    cordplug = true, realmayor = true, bikegen = true, lantern = true, treattrade = true,
 }
 local PRESS_CHAOS = {
     drama = true, panic = true, sign = true, photobomb = true,
-    stale = true, boring = true, tabloid = true, vip = true, debate = true,
+    stale = true, boring = true, tabloid = true, vip = true, debate = true, bakefight = true,
 }
 
 local function editorialNote(trendId, stageIdx)
-    if trendId == "burrito" or trendId == "pinata" then
-        return "FACT-CHECK: Verifying the facts defused mass panic in a single broadcast."
+    if trendId == "burrito" or trendId == "pinata" or trendId == "cordplug" then
+        return "FACT-CHECK: Verifying the facts defused the hoax in a single broadcast."
+    elseif trendId == "bikegen" or trendId == "lantern" or trendId == "treattrade" or trendId == "realmayor" then
+        return "EMPATHY: Sharing light, truth, and snacks unites everyone fastest."
     elseif trendId == "alien" then
         return "PERSPECTIVE: Curiosity turned a scary headline into a new neighbor."
     elseif trendId == "tabloid" then
@@ -1096,6 +1208,7 @@ local function saveSettings()
         "highestUnlocked=" .. tostring(S.settings.highestUnlocked),
         "endlessHigh=" .. tostring(math.floor(S.settings.endlessHigh or 0)),
         "bestStreak=" .. tostring(math.floor(S.settings.bestStreak or 0)),
+        "lastSeenVersion=" .. tostring(S.settings.lastSeenVersion or ""),
     }
     pcall(love.filesystem.write, "settings.txt", table.concat(lines, "\n"))
 end
@@ -1166,6 +1279,8 @@ local function loadSettings()
             elseif k == "bestStreak" then
                 local n = tonumber(v)
                 if n then S.settings.bestStreak = math.max(0, math.floor(n)) end
+            elseif k == "lastSeenVersion" then
+                S.settings.lastSeenVersion = v
             end
         end
     end
@@ -1313,6 +1428,13 @@ local function seedDiverseMoments()
     if st.hasTruck and counts.juggle < 2 then
         local j = pop(); if j then j.mood = "juggle"; j.moodTimer = 18; j.expression = "happy" end
     end
+    if st.hasBlackout then
+        for k = 1, 2 do local ln = pop(); if ln then ln.mood = "lantern"; ln.moodTimer = 18; ln.expression = "love" end end
+    end
+    if st.hasBakeoff then
+        local b1 = pop(); if b1 then b1.mood = "bakefight"; b1.moodTimer = 16; b1.expression = "mad" end
+        local b2 = pop(); if b2 then b2.mood = "treattrade"; b2.moodTimer = 16; b2.expression = "love" end
+    end
     if st.isEndless then
         local foilN, musN = 0, 0
         for _, p in ipairs(S.peeps) do
@@ -1412,6 +1534,17 @@ local function spawnStageSpecials(st)
     if st.hasDebate then
         S.specials[#S.specials + 1] = { role = "mayorR", x = 440, y = 470, tx = 440, ty = 470, facing = 1, bobPhase = 0, sub = "argue", timer = 4.0, r = 25 }
         S.specials[#S.specials + 1] = { role = "mayorB", x = 840, y = 470, tx = 840, ty = 470, facing = -1, bobPhase = 1.2, sub = "argue", timer = 4.0, r = 25 }
+    end
+    if st.hasDeepfake then
+        S.specials[#S.specials + 1] = { role = "robotmayor", x = 410, y = 492, tx = 470, ty = 505, facing = 1, bobPhase = 0, sub = "glitch", timer = 3.5, r = 25 }
+        S.specials[#S.specials + 1] = { role = "realmayor", x = 860, y = 495, tx = 760, ty = 515, facing = -1, bobPhase = 1.1, sub = "help", timer = 4.0, r = 25 }
+    end
+    if st.hasBlackout then
+        S.specials[#S.specials + 1] = { role = "bikegen", x = 640, y = 578, tx = 640, ty = 578, facing = 1, bobPhase = 0, sub = "pedal", timer = 99, r = 28 }
+    end
+    if st.hasBakeoff then
+        S.specials[#S.specials + 1] = { role = "donuts", x = 390, y = 510, tx = 390, ty = 510, facing = 1, bobPhase = 0.2, sub = "table", timer = 99, r = 28 }
+        S.specials[#S.specials + 1] = { role = "brownies", x = 890, y = 510, tx = 890, ty = 510, facing = -1, bobPhase = 1.4, sub = "table", timer = 99, r = 28 }
     end
     if st.isFestival or st.isFinale then
         S.specials = {
@@ -1765,6 +1898,9 @@ local function drawPeep(p)
     elseif p.mood == "music" then drawSpeechBubble(p.x, by, "peace", C.teal)
     elseif p.mood == "hero" or p.mood == "capetrip" then drawSpeechBubble(p.x, by, "star", C.violet)
     elseif p.mood == "juggle" then drawSpeechBubble(p.x, by, "icecream", C.pink)
+    elseif p.mood == "lantern" then drawSpeechBubble(p.x, by, "heart", C.newsYellow)
+    elseif p.mood == "bakefight" then drawSpeechBubble(p.x, by, "megaphone", C.orange)
+    elseif p.mood == "treattrade" then drawSpeechBubble(p.x, by, "icecream", C.pink)
     elseif p.mood == "panic" then drawSpeechBubble(p.x, by, "panic", C.newsRed)
     elseif p.mood == "sign" then
         drawPanel(p.x - 50, p.y - hop - 64, 100, 32, 6, { 0.99, 0.94, 0.72 }, 2.4, 2)
@@ -1860,6 +1996,46 @@ local function drawSpecial(sp)
         else love.graphics.rectangle("fill", -22, -22, 44, 44, 9, 9); setColor(C.ink); love.graphics.rectangle("line", -22, -22, 44, 44, 9, 9) end
         drawHat(0, -19, 1, C.ink, 0.85)
         setColor(C.ink); love.graphics.circle("fill", -7, -5, 3); love.graphics.circle("fill", 7, -5, 3)
+    elseif sp.role == "robotmayor" then
+        -- Loose sparking power cord trailing behind cardboard impostor!
+        love.graphics.setLineWidth(3.2); setColor(C.ink)
+        love.graphics.line(-22, 12, -38, 18 + math.sin(S.t * 9) * 3, -50, 12)
+        if math.floor(S.t * 8) % 2 == 0 then
+            setColor(C.newsYellow); love.graphics.circle("fill", -52, 11, 6)
+            setColor(C.orange); love.graphics.circle("fill", -52, 11, 3)
+        end
+        setColor({ 0.62, 0.65, 0.70 }); love.graphics.rectangle("fill", -23, -24, 46, 46, 5, 5)
+        setColor(C.ink); love.graphics.rectangle("line", -23, -24, 46, 46, 5, 5)
+        setColor(C.newsYellow); love.graphics.rectangle("fill", -14, -12, 28, 10, 2, 2)
+        setColor(C.ink); love.graphics.rectangle("line", -14, -12, 28, 10, 2, 2)
+        love.graphics.line(-10, -24, -10, -34); setColor(C.newsRed); love.graphics.circle("fill", -10, -36, 4)
+        love.graphics.setLineWidth(2); setColor(C.ink); love.graphics.line(-9, 8, 9, 8)
+    elseif sp.role == "realmayor" then
+        setColor(C.blockie); love.graphics.rectangle("fill", -22, -22, 44, 44, 9, 9)
+        setColor(C.ink); love.graphics.rectangle("line", -22, -22, 44, 44, 9, 9)
+        drawHat(0, -19, 1, C.ink, 0.85)
+        setColor(C.gold); love.graphics.circle("fill", -10, 10, 5.5)
+        setColor(C.ink); love.graphics.circle("fill", -7, -5, 3); love.graphics.circle("fill", 7, -5, 3)
+        love.graphics.arc("line", "open", 0, 2, 7, 0.15, math.pi - 0.15)
+    elseif sp.role == "bikegen" then
+        setColor(C.newsYellow, 0.25 + 0.1 * math.sin(S.t * 8)); love.graphics.circle("fill", 0, 0, 40)
+        setColor(C.ink); love.graphics.setLineWidth(3.5)
+        love.graphics.circle("line", -22, 10, 14); love.graphics.circle("line", 22, 10, 14)
+        love.graphics.line(-22, 10, 0, -4, 22, 10, -4, 10, -22, 10)
+        setColor(C.newsYellow); love.graphics.rectangle("fill", -16, -24, 32, 20, 6, 6)
+        setColor(C.ink); love.graphics.setLineWidth(2.6); love.graphics.rectangle("line", -16, -24, 32, 20, 6, 6)
+        drawOutlinedText("GEN", S.fonts.tiny, -16, -20, 32, "center", C.ink)
+    elseif sp.role == "donuts" or sp.role == "brownies" then
+        setColor(C.wood); love.graphics.rectangle("fill", -30, -8, 60, 26, 5, 5)
+        setColor(C.ink); love.graphics.setLineWidth(2.8); love.graphics.rectangle("line", -30, -8, 60, 26, 5, 5)
+        if sp.role == "donuts" then
+            setColor(C.pink); love.graphics.circle("fill", -10, -14, 11); love.graphics.circle("fill", 12, -14, 11)
+            setColor(C.paper); love.graphics.circle("fill", -10, -14, 3.5); love.graphics.circle("fill", 12, -14, 3.5)
+            setColor(C.ink); love.graphics.setLineWidth(2.2); love.graphics.circle("line", -10, -14, 11); love.graphics.circle("line", 12, -14, 11)
+        else
+            setColor({ 0.42, 0.26, 0.15 }); love.graphics.rectangle("fill", -22, -23, 20, 16, 3, 3); love.graphics.rectangle("fill", 2, -23, 20, 16, 3, 3)
+            setColor(C.ink); love.graphics.setLineWidth(2.2); love.graphics.rectangle("line", -22, -23, 20, 16, 3, 3); love.graphics.rectangle("line", 2, -23, 20, 16, 3, 3)
+        end
     end
     love.graphics.pop()
 
@@ -1871,6 +2047,10 @@ local function drawSpecial(sp)
     elseif sp.role == "vip" then drawSpeechBubble(sp.x, by, sp.sub == "slip" and "panic" or "star", C.gold)
     elseif sp.role == "mechanic" then drawSpeechBubble(sp.x, by, sp.sub == "fixed" and "heart" or "icecream", C.mint)
     elseif sp.role == "mayorR" or sp.role == "mayorB" then drawSpeechBubble(sp.x, by, sp.sub == "shake" and "heart" or "megaphone", C.blockie)
+    elseif sp.role == "robotmayor" then drawSpeechBubble(sp.x, by, "panic", C.newsRed)
+    elseif sp.role == "realmayor" then drawSpeechBubble(sp.x, by, "heart", C.blockie)
+    elseif sp.role == "bikegen" then drawSpeechBubble(sp.x, by, "star", C.newsYellow)
+    elseif sp.role == "donuts" or sp.role == "brownies" then drawSpeechBubble(sp.x, by, "icecream", sp.role == "donuts" and C.pink or C.wood)
     end
 end
 
@@ -2127,7 +2307,14 @@ local function drawPlazaEnvironment(includeJumbotron)
         local scx, scy, scw, sch = jx + 42, jy + 18, jw - 84, jh - 62
         drawPanel(scx, scy, scw, sch, 10, C.screenBg, 3)
 
-        if S.jumbotronCanvas then
+        if st.hasBlackout and not S.crisisCalmed then
+            setColor({ 0.05, 0.06, 0.10 }); love.graphics.rectangle("fill", scx + 4, scy + 4, scw - 8, sch - 8, 8, 8)
+            for si = 1, 14 do
+                setColor({ 1, 1, 1 }, 0.08 + (si % 3) * 0.04)
+                love.graphics.rectangle("fill", scx + 8 + ((si * 47 + math.floor(S.t * 30)) % (scw - 28)), scy + 10 + ((si * 29) % (sch - 20)), 14, 3)
+            end
+            drawOutlinedText("BLACKOUT — NO SIGNAL", S.fonts.small, scx, scy + sch / 2 - 10, scw, "center", C.newsYellow, C.ink, 1.5)
+        elseif S.jumbotronCanvas then
             setColor({ 1, 1, 1 }); love.graphics.draw(S.jumbotronCanvas, scx + 4, scy + 4, 0, (scw - 8) / 240, (sch - 8) / 160)
         else
             drawOutlinedText("POINT CAMERA & CLICK!", S.fonts.med, scx, scy + 46, scw, "center", C.newsYellow, C.ink, 2)
@@ -2141,11 +2328,35 @@ local function drawPlazaEnvironment(includeJumbotron)
             end
         end
 
-        drawPanel(scx + 10, scy + 8, 66, 22, 6, C.newsRed, 2)
-        if math.floor(S.t * 2.5) % 2 == 0 then setColor(C.newsYellow); love.graphics.circle("fill", scx + 22, scy + 19, 4.5) end
-        love.graphics.setFont(S.fonts.tiny); setColor({ 1, 1, 1 }); love.graphics.print("LIVE", scx + 31, scy + 12)
+        drawPanel(scx + 10, scy + 8, 66, 22, 6, (st.hasBlackout and not S.crisisCalmed) and C.stone or C.newsRed, 2)
+        if not (st.hasBlackout and not S.crisisCalmed) and math.floor(S.t * 2.5) % 2 == 0 then setColor(C.newsYellow); love.graphics.circle("fill", scx + 22, scy + 19, 4.5) end
+        love.graphics.setFont(S.fonts.tiny); setColor({ 1, 1, 1 }); love.graphics.print((st.hasBlackout and not S.crisisCalmed) and "OFF" or "LIVE", scx + 31, scy + 12)
         drawPanel(scx, scy + sch + 4, scw, 30, 6, S.jumbotronColor, 2.5)
-        drawOutlinedText(S.jumbotronHeadline, S.fonts.small, scx + 8, scy + sch + 10, scw - 16, "center", { 1, 1, 1 }, C.ink, 1.5)
+
+        -- Smooth horizontal marquee scrolling inside ticker box (no "..." cutoff!)
+        love.graphics.setFont(S.fonts.small)
+        local tText = (st.hasBlackout and not S.crisisCalmed) and "POWER OUTAGE — PEDAL BIKE GENERATOR!" or (S.jumbotronHeadline or "")
+        local tWidth = S.fonts.small:getWidth(tText)
+        local boxW = scw - 16
+        if tWidth <= boxW then
+            drawOutlinedText(tText, S.fonts.small, scx + 8, scy + sch + 10, boxW, "center", { 1, 1, 1 }, C.ink, 1.5)
+        else
+            local sx0, sy0, sw0, sh0 = love.graphics.getScissor()
+            local vsc, ox, oy = getViewportTransform()
+            love.graphics.intersectScissor(
+                math.floor(ox + (scx + 6) * vsc),
+                math.floor(oy + (scy + sch + 4) * vsc),
+                math.ceil((scw - 12) * vsc),
+                math.ceil(30 * vsc)
+            )
+            local gap = 72
+            local totalW = tWidth + gap
+            local scrollX = (S.t * 58) % totalW
+            local tx = scx + 10 - scrollX
+            drawOutlinedText(tText, S.fonts.small, tx, scy + sch + 10, tWidth + 8, "left", { 1, 1, 1 }, C.ink, 1.5)
+            drawOutlinedText(tText, S.fonts.small, tx + totalW, scy + sch + 10, tWidth + 8, "left", { 1, 1, 1 }, C.ink, 1.5)
+            if sx0 then love.graphics.setScissor(sx0, sy0, sw0, sh0) else love.graphics.setScissor() end
+        end
     end
 end
 
@@ -2211,6 +2422,10 @@ local function evaluateViewfinder(vx, vy)
             elseif sp.role == "mechanic" then sawMech = true
             elseif sp.role == "mayorR" then sawMR = true
             elseif sp.role == "mayorB" then sawMB = true
+            elseif sp.role == "robotmayor" then return "cordplug"
+            elseif sp.role == "realmayor" then return "realmayor"
+            elseif sp.role == "bikegen" then return "bikegen"
+            elseif sp.role == "donuts" or sp.role == "brownies" then return "bakefight"
             end
         end
     end
@@ -2239,7 +2454,7 @@ local function evaluateViewfinder(vx, vy)
 
     if st.isFestival or st.isFinale then return "festival" end
 
-    local scores = { hat = 0, conga = 0, drama = 0, wholesome = 0, music = 0, tinfoil = 0, hero = 0, capetrip = 0, juggle = 0, sign = 0, panic = 0 }
+    local scores = { hat = 0, conga = 0, drama = 0, wholesome = 0, music = 0, tinfoil = 0, hero = 0, capetrip = 0, juggle = 0, sign = 0, panic = 0, lantern = 0, bakefight = 0, treattrade = 0 }
     for _, p in ipairs(S.peeps) do
         if p.x >= x1 and p.x <= x2 and p.y >= y1 and p.y <= y2 and scores[p.mood] ~= nil then
             scores[p.mood] = scores[p.mood] + 1
@@ -2249,13 +2464,14 @@ local function evaluateViewfinder(vx, vy)
     if st.mode == "panic" then
         if scores.wholesome > 0 then return "wholesome" end
         if scores.music > 0 then return "music" end
+        if scores.lantern > 0 then return "lantern" end
         if scores.tinfoil > 0 then return "tinfoil" end
         if scores.sign > 0 then return "sign" end
         if scores.panic > 0 then return "panic" end
     end
 
     local bestId, bestVal = "boring", 0
-    for _, id in ipairs({ "hat", "conga", "drama", "wholesome", "music", "tinfoil", "hero", "capetrip", "juggle" }) do
+    for _, id in ipairs({ "hat", "conga", "drama", "wholesome", "music", "lantern", "tinfoil", "hero", "capetrip", "juggle", "treattrade", "bakefight" }) do
         if scores[id] > bestVal then bestVal = scores[id]; bestId = id end
     end
     if bestId == "boring" and curWeather() == "rain" then
@@ -2679,6 +2895,10 @@ function love.update(dt)
             end
         elseif (sp.role == "mayorR" or sp.role == "mayorB") and sp.timer <= 0 then
             sp.sub = (sp.sub == "argue") and "shake" or "argue"; sp.timer = 4.0
+        elseif sp.role == "robotmayor" or sp.role == "realmayor" then
+            if sp.timer <= 0 then sp.timer = rnd(2.8, 4.2); sp.tx, sp.ty = rnd(250, 990), rnd(435, 595) end
+            local dx, dy, d = norm(sp.tx - sp.x, sp.ty - sp.y)
+            if d > 12 then sp.x, sp.y = sp.x + dx * 48 * dt, sp.y + dy * 48 * dt; sp.facing = (dx >= 0) and 1 or -1 end
         end
         sp.bobPhase = sp.bobPhase + dt * 8
     end
@@ -2711,7 +2931,7 @@ function love.update(dt)
 end
 
 -- =============================================================================
--- 10. UI, 10s-DELAYED SNAP HINT, BREAKING NEWS & 16-CHAPTER SCRAPBOOK
+-- 10. UI, 10s-DELAYED SNAP HINT, BREAKING NEWS & 20-CHAPTER SCRAPBOOK
 -- =============================================================================
 local function drawPulseContinue(y, col)
     local a = 0.62 + math.sin(S.t * 4.2) * 0.34
@@ -2792,7 +3012,7 @@ local function drawHUD()
 
     -- Chapter / Sandbox pill
     drawGlassPill(16, 15, 290, 44, 22, st.accent, 0.96, 3)
-    local chLabel = st.isEndless and "ENDLESS PLAZA SANDBOX" or string.format("CH %d/16  %s", st.id, st.name)
+    local chLabel = st.isEndless and "ENDLESS PLAZA SANDBOX" or string.format("CH %d/20  %s", st.id, st.name)
     drawOutlinedText(chLabel, S.fonts.tiny13, 24, 29, 274, "center", st.isEndless and C.ink or { 1, 1, 1 }, st.isEndless and nil or C.ink, st.isEndless and 0 or 1)
 
     -- Center Hype / Panic frosted meter pill
@@ -2824,9 +3044,9 @@ local function drawHUD()
         drawOutlinedText(string.format("%02ds", math.ceil(S.timer)), S.fonts.num28, 814, 21, 114, "center", lowT and { 1, 1, 1 } or C.ink, lowT and C.ink or nil, lowT and 1.5 or 0)
     end
 
-    -- Snaps counter pill
+    -- Snaps counter pill (singular/plural grammar!)
     drawGlassPill(942, 15, 134, 44, 22, C.blockie, 0.95, 3)
-    drawOutlinedText(string.format("%d SNAPS", S.photosTaken), S.fonts.pill14, 942, 27, 134, "center", { 1, 1, 1 }, C.ink, 1.2)
+    drawOutlinedText((S.photosTaken == 1) and "1 SNAP" or string.format("%d SNAPS", S.photosTaken), S.fonts.pill14, 942, 27, 134, "center", { 1, 1, 1 }, C.ink, 1.2)
 
     -- Mute & Pause pills
     drawGlassPill(1090, 15, 92, 44, 22, Audio.muted and C.stone or C.mint, 0.95, 3)
@@ -3200,7 +3420,7 @@ local function drawTitleScreen()
     drawGlassPill(cx, cy, cw, ch, 30, { 0.99, 0.98, 0.95 }, 0.92, 10, C.ink)
     drawMenuLogoEmblem(W / 2, cy - 10, S.t)
     drawGlassPill(W / 2 - 134, cy + 32, 268, 26, 13, C.newsRed, 0.96, 2)
-    drawTracked("16-CHAPTER STORY CAMPAIGN", S.fonts.tiny13, W / 2 - 134, cy + 37, 268, "center", { 1, 1, 1 }, 1.1)
+    drawTracked("20-CHAPTER STORY CAMPAIGN", S.fonts.tiny13, W / 2 - 134, cy + 37, 268, "center", { 1, 1, 1 }, 1.1)
     local bob = math.sin(S.t * 2.2) * 2.2
     drawTracked("HEADLINE HUSTLE", S.fonts.display64, cx, cy + 68 + bob, cw, "center", C.ink, 1.4, { C.ink[1], C.ink[2], C.ink[3], 0.14 }, 3)
     drawOutlinedText("Snap the chaos. Shape the town.", S.fonts.med20, cx + 40, cy + 148, cw - 80, "center", C.newsRed)
@@ -3244,11 +3464,11 @@ local function drawTitleScreen()
     local tw = S.fonts.tiny13:getWidth(bTxt)
     local bx, by, bw, bh = 22, H - 54, tw + 46, 34
     S.updateRect = { x = bx, y = by, w = bw, h = bh }
-    local hovering = isReady and (S.mx >= bx and S.mx <= bx + bw and S.my >= by and S.my <= by + bh)
-    local bg = isReady and (hovering and C.newsYellow or C.mint) or { 0.99, 0.98, 0.95 }
-    local border = isReady and C.ink or (isUpdating and C.blockie or { C.ink[1], C.ink[2], C.ink[3], 0.25 })
+    local hovering = (S.mx >= bx and S.mx <= bx + bw and S.my >= by and S.my <= by + bh)
+    local bg = isReady and (hovering and C.newsYellow or C.mint) or (hovering and C.newsYellow or { 0.99, 0.98, 0.95 })
+    local border = (isReady or hovering) and C.ink or (isUpdating and C.blockie or { C.ink[1], C.ink[2], C.ink[3], 0.25 })
     local txtCol = isReady and (hovering and C.ink or { 1, 1, 1 }) or C.ink
-    drawGlassPill(bx, by, bw, bh, 17, bg, isReady and 0.98 or 0.90, isReady and 4 or 2, border)
+    drawGlassPill(bx, by, bw, bh, 17, bg, (isReady or hovering) and 0.98 or 0.90, (isReady or hovering) and 4 or 2, border)
     if isUpdating then
         local pulse = 0.5 + 0.5 * math.sin(S.t * 6.5)
         local dCol = { lerp(C.blockie[1], C.gold[1], pulse), lerp(C.blockie[2], C.gold[2], pulse), lerp(C.blockie[3], C.gold[3], pulse) }
@@ -3284,12 +3504,12 @@ local function drawChaptersOverlay()
     drawTracked("CHAPTER SELECT", S.fonts.tiny13, px, py + 20, pw, "center", C.newsRed, 1.8)
     drawOutlinedText("Replay Any Unlocked Chapter or Go Endless", S.fonts.title28, px, py + 38, pw, "center", C.ink)
 
-    local cw, ch, gx, gy = 228, 86, 16, 14
-    local x0 = px + (pw - (4 * cw + 3 * gx)) / 2
+    local cw, ch, gx, gy = 186, 84, 12, 14
+    local x0 = px + (pw - (5 * cw + 4 * gx)) / 2
     local y0 = py + 92
-    for i = 1, 16 do
+    for i = 1, #DATA.stages do
         local st = DATA.stages[i]
-        local col, row = (i - 1) % 4, math.floor((i - 1) / 4)
+        local col, row = (i - 1) % 5, math.floor((i - 1) / 5)
         local rx, ry = x0 + col * (cw + gx), y0 + row * (ch + gy)
         local unlocked = (i <= (S.settings.highestUnlocked or 1))
         local hov = unlocked and (S.mx >= rx and S.mx <= rx + cw and S.my >= ry and S.my <= ry + ch)
@@ -3302,9 +3522,17 @@ local function drawChaptersOverlay()
             drawTracked("CRISIS", S.fonts.tiny13, rx + cw - 76, ry + 14, 64, "right", hov and C.newsYellow or C.newsRed, 0.6)
         end
         love.graphics.setFont(S.fonts.tiny13); setColor(hov and { 1, 1, 1 } or (unlocked and C.ink or { 0.45, 0.42, 0.39 }))
-        love.graphics.printf(st.name, rx + 12, ry + 40, cw - 24, "left")
+        local nameW = S.fonts.tiny13:getWidth(st.name)
+        local maxW = cw - 24
+        if nameW > maxW then
+            local sc = maxW / nameW
+            love.graphics.push(); love.graphics.translate(rx + 12, ry + 41); love.graphics.scale(sc, sc)
+            love.graphics.print(st.name, 0, 0); love.graphics.pop()
+        else
+            love.graphics.print(st.name, rx + 12, ry + 40)
+        end
         love.graphics.setFont(S.fonts.tiny13); setColor(hov and { 1, 1, 1, 0.88 } or { 0.42, 0.39, 0.35 })
-        love.graphics.printf(st.sub, rx + 12, ry + 61, cw - 24, "left")
+        love.graphics.print(st.sub, rx + 12, ry + 61)
     end
 
     -- Prominent Endless Plaza Sandbox button!
@@ -3479,7 +3707,7 @@ local function drawStageIntro()
     local px, py, pw, ph = W / 2 - 380, 126, 760, 466
     drawPanel(px, py, pw, ph, 28, { 0.99, 0.98, 0.95 }, 3, 12)
     drawPanel(px + 28, py + 26, pw - 56, 86, 18, st.accent, 2.5)
-    drawTracked(st.isEndless and "SANDBOX MODE" or ("CHAPTER " .. st.id .. " OF 16"), S.fonts.tiny13, px, py + 38, pw, "center", st.isEndless and C.ink or C.newsYellow, 1.8)
+    drawTracked(st.isEndless and "SANDBOX MODE" or ("CHAPTER " .. st.id .. " OF 20"), S.fonts.tiny13, px, py + 38, pw, "center", st.isEndless and C.ink or C.newsYellow, 1.8)
     drawOutlinedText(st.name, S.fonts.title28, px + 36, py + 60, pw - 72, "center", st.isEndless and C.ink or { 1, 1, 1 }, st.isEndless and nil or C.ink, st.isEndless and 0 or 2)
 
     drawOutlinedText(st.sub, S.fonts.med20, px + 40, py + 130, pw - 80, "center", C.newsRed)
@@ -3490,7 +3718,7 @@ local function drawStageIntro()
     if st.lesson then
         local lx, ly, lw, lh = px + 48, py + 238, pw - 96, 84
         drawGlassPill(lx, ly, lw, lh, 16, { 0.94, 0.91, 0.84 }, 0.96, 0, { C.ink[1], C.ink[2], C.ink[3], 0.22 })
-        local tagCol = (st.id == 5 or st.id == 12 or st.id == 15) and C.newsRed or ((st.id == 16 or st.isEndless) and C.gold or C.teal)
+        local tagCol = (st.id == 5 or st.id == 12 or st.id == 15 or st.id == 17 or st.id == 18) and C.newsRed or ((st.id == 16 or st.id == 20 or st.isEndless) and C.gold or C.teal)
         drawGlassPill(lx + 16, ly + 12, 134, 24, 12, tagCol, 0.96, 0)
         drawTracked(st.isEndless and "SANDBOX TIP" or "MEDIA LESSON", S.fonts.tiny13, lx + 16, ly + 16, 134, "center", (tagCol == C.gold) and C.ink or { 1, 1, 1 }, 0.8)
         love.graphics.setFont(S.fonts.pill14); setColor(C.ink, 0.92)
@@ -3513,7 +3741,7 @@ local function drawStageClearOverlay()
     drawOutlinedText("CHAPTER " .. S.stageIdx .. " COMPLETE", S.fonts.display44, px, py + 37, pw, "center", { 1, 1, 1 }, C.ink, 2.5)
     local nxt = DATA.stages[S.stageIdx + 1]
     drawOutlinedText("Ratings skyrocketed live on Channel 4.", S.fonts.med20, px + 36, py + 136, pw - 72, "center", C.newsRed)
-    local nxtLine = nxt and ("Up next: Chapter " .. nxt.id .. " — " .. nxt.name) or "Opening the 16-Chapter Hall of Fame Scrapbook."
+    local nxtLine = nxt and ("Up next: Chapter " .. nxt.id .. " — " .. nxt.name) or "Opening the 20-Chapter Hall of Fame Scrapbook."
     drawOutlinedText(nxtLine, S.fonts.body16, px + 40, py + 186, pw - 80, "center", C.ink)
     drawPulseContinue(py + 282, C.newsRed)
 end
@@ -3543,6 +3771,133 @@ local function drawPauseOverlay()
     drawTracked(Audio.muted and "AUDIO MUTED (M)" or "PRESS M TO MUTE AUDIO", S.fonts.tiny13, px, py + 416, pw, "center", { 0.4, 0.38, 0.35 }, 0.8)
 end
 
+local function tagPalette(tag)
+    if tag == "NEW" then return { 0.875, 0.961, 0.914 }, { 0.086, 0.396, 0.243 }
+    elseif tag == "FIX" then return { 0.988, 0.890, 0.886 }, { 0.612, 0.106, 0.090 }
+    else return { 0.882, 0.941, 0.988 }, { 0.098, 0.325, 0.518 } end
+end
+
+local function markVersionSeen()
+    if S.settings.lastSeenVersion ~= LOCAL_VERSION then
+        S.settings.lastSeenVersion = LOCAL_VERSION
+        saveSettings()
+    end
+end
+
+local function drawChangelogOverlay()
+    setColor(C.ink, 0.60); love.graphics.rectangle("fill", 0, 0, W, H)
+    local px, py, pw, ph = W / 2 - 360, 72, 720, 576
+    drawPanel(px, py, pw, ph, 28, { 0.99, 0.98, 0.95 }, 3, 12)
+
+    -- Header bar
+    setColor(C.paper); love.graphics.rectangle("fill", px + 2, py + 2, pw - 4, 86, 26, 26)
+    setColor(C.ink, 0.14); love.graphics.setLineWidth(1.5); love.graphics.line(px + 2, py + 88, px + pw - 2, py + 88)
+    drawTracked("EDITORIAL AUDIT LOG", S.fonts.tiny13, px + 28, py + 22, pw - 110, "left", C.newsRed, 1.4)
+    drawOutlinedText("Version History", S.fonts.title28, px + 28, py + 42, pw - 110, "left", C.ink)
+
+    -- X close button
+    local cx, cy, cr = px + pw - 42, py + 44, 19
+    local xHov = (dist(S.mx, S.my, cx, cy) <= cr)
+    setColor(xHov and C.newsRed or { 0.99, 0.98, 0.95 }); love.graphics.circle("fill", cx, cy, cr)
+    setColor(C.ink); love.graphics.setLineWidth(2.4); love.graphics.circle("line", cx, cy, cr)
+    setColor(xHov and { 1, 1, 1 } or C.ink); love.graphics.setLineWidth(2.6)
+    love.graphics.line(cx - 6, cy - 6, cx + 6, cy + 6); love.graphics.line(cx + 6, cy - 6, cx - 6, cy + 6)
+
+    -- Scrollable audit log viewport
+    local vx, vy, vw, vh = px + 24, py + 104, pw - 56, ph - 126
+    local totalH = 0
+    local entryHeights = {}
+    for idx, entry in ipairs(CHANGELOG) do
+        local h = 44
+        for _, it in ipairs(entry.items) do
+            local _, lines = S.fonts.pill14:getWrap(it.text, vw - 116)
+            h = h + math.max(24, #lines * 19 + 8)
+        end
+        entryHeights[idx] = h + 8
+        totalH = totalH + entryHeights[idx] + 12
+    end
+    S.changelogMaxScroll = math.max(0, totalH - vh)
+    S.changelogScroll = clamp(S.changelogScroll or 0, 0, S.changelogMaxScroll)
+
+    local sx0, sy0, sw0, sh0 = love.graphics.getScissor()
+    local vsc, ox, oy = getViewportTransform()
+    love.graphics.intersectScissor(
+        math.floor(ox + vx * vsc), math.floor(oy + vy * vsc),
+        math.ceil(vw * vsc), math.ceil(vh * vsc)
+    )
+
+    local y = vy - S.changelogScroll
+    for idx, entry in ipairs(CHANGELOG) do
+        local eh = entryHeights[idx]
+        drawPanel(vx, y, vw, eh, 16, entry.latest and { 1.0, 0.976, 0.875 } or C.paper, entry.latest and 2.5 or 1.8, 0)
+        love.graphics.setFont(S.fonts.med20); setColor(C.ink)
+        love.graphics.print(entry.ver, vx + 16, y + 10)
+        if entry.latest then
+            local bx = vx + 16 + S.fonts.med20:getWidth(entry.ver) + 12
+            drawGlassPill(bx, y + 13, 66, 20, 10, C.newsRed, 0.98, 0)
+            drawTracked("LATEST", S.fonts.tiny13, bx, y + 15, 66, "center", { 1, 1, 1 }, 0.7)
+        end
+        local iy = y + 42
+        for _, it in ipairs(entry.items) do
+            local bgC, fgC = tagPalette(it.tag)
+            local tw = (it.tag == "POLISH") and 66 or 52
+            drawGlassPill(vx + 16, iy, tw, 20, 6, bgC, 1, 0, C.ink)
+            drawOutlinedText("[" .. it.tag .. "]", S.fonts.tiny13, vx + 16, iy + 2, tw, "center", fgC)
+            love.graphics.setFont(S.fonts.pill14); setColor(C.ink)
+            local _, lines = S.fonts.pill14:getWrap(it.text, vw - 116)
+            love.graphics.printf(it.text, vx + 94, iy + 1, vw - 116, "left")
+            iy = iy + math.max(24, #lines * 19 + 8)
+        end
+        y = y + eh + 12
+    end
+
+    if sx0 then love.graphics.setScissor(sx0, sy0, sw0, sh0) else love.graphics.setScissor() end
+
+    -- Subtle scrollbar if scrollable
+    if S.changelogMaxScroll > 0 then
+        local trackX = px + pw - 20
+        setColor(C.ink, 0.10); love.graphics.rectangle("fill", trackX, vy, 8, vh, 4, 4)
+        local thumbH = math.max(40, vh * (vh / (vh + S.changelogMaxScroll)))
+        local thumbY = vy + (vh - thumbH) * (S.changelogScroll / S.changelogMaxScroll)
+        setColor(C.ink, 0.36); love.graphics.rectangle("fill", trackX, thumbY, 8, thumbH, 4, 4)
+    end
+end
+
+local function drawWhatsNewOverlay()
+    setColor(C.ink, 0.60); love.graphics.rectangle("fill", 0, 0, W, H)
+    local px, py, pw, ph = W / 2 - 270, 210, 540, 286
+    drawPanel(px, py, pw, ph, 26, { 0.99, 0.98, 0.95 }, 3, 12)
+    setColor(C.paper); love.graphics.rectangle("fill", px + 2, py + 2, pw - 4, 82, 24, 24)
+    setColor(C.ink, 0.14); love.graphics.setLineWidth(1.5); love.graphics.line(px + 2, py + 84, px + pw - 2, py + 84)
+    drawTracked("UPDATED EDITION", S.fonts.tiny13, px + 26, py + 20, pw - 100, "left", C.newsRed, 1.4)
+    drawOutlinedText("What's New in v" .. LOCAL_VERSION, S.fonts.title28, px + 26, py + 40, pw - 100, "left", C.ink)
+
+    -- X button
+    local cx, cy, cr = px + pw - 40, py + 42, 18
+    local xHov = (dist(S.mx, S.my, cx, cy) <= cr)
+    setColor(xHov and C.newsRed or { 0.99, 0.98, 0.95 }); love.graphics.circle("fill", cx, cy, cr)
+    setColor(C.ink); love.graphics.setLineWidth(2.4); love.graphics.circle("line", cx, cy, cr)
+    setColor(xHov and { 1, 1, 1 } or C.ink); love.graphics.setLineWidth(2.4)
+    love.graphics.line(cx - 5.5, cy - 5.5, cx + 5.5, cy + 5.5); love.graphics.line(cx + 5.5, cy - 5.5, cx - 5.5, cy + 5.5)
+
+    -- Highlight card
+    drawPanel(px + 24, py + 104, pw - 48, 86, 16, { 1.0, 0.976, 0.875 }, 2, 0)
+    local bgC, fgC = tagPalette("NEW")
+    drawGlassPill(px + 42, py + 124, 52, 20, 6, bgC, 1, 0, C.ink)
+    drawOutlinedText("[NEW]", S.fonts.tiny13, px + 42, py + 126, 52, "center", fgC)
+    love.graphics.setFont(S.fonts.body16); setColor(C.ink)
+    love.graphics.printf("In-game & web Version History audit log + one-time \"What's New\" popup on update.", px + 108, py + 120, pw - 150, "left")
+
+    -- Action pills
+    local hHov = (S.mx >= px + 114 and S.mx <= px + 344 and S.my >= py + 216 and S.my <= py + 260)
+    drawGlassPill(px + 114, py + 216, 230, 44, 22, hHov and C.newsYellow or C.paper, 0.98, 2.5, C.ink)
+    drawOutlinedText("View Version History", S.fonts.pill14, px + 114, py + 229, 230, "center", C.ink)
+
+    local gHov = (S.mx >= px + 360 and S.mx <= px + pw - 24 and S.my >= py + 216 and S.my <= py + 260)
+    drawGlassPill(px + 360, py + 216, pw - 384, 44, 22, gHov and { 0.14, 0.59, 0.36 } or C.mint, 0.98, 2.5, C.ink)
+    drawOutlinedText("Got It", S.fonts.pill14, px + 360, py + 229, pw - 384, "center", { 1, 1, 1 }, C.ink, 1)
+end
+
 local function drawScrapbookOverlay(forExport)
     setColor({ 0.88, 0.84, 0.76 }); love.graphics.rectangle("fill", 0, 0, W, H)
     love.graphics.setLineWidth(10); setColor(C.wood); love.graphics.rectangle("line", 10, 10, W - 20, H - 20, 18, 18)
@@ -3550,20 +3905,23 @@ local function drawScrapbookOverlay(forExport)
 
     drawGlassPill(W / 2 - 440, 22, 880, 72, 22, C.newsYellow, 0.97, 5, C.ink)
     drawOutlinedText("HEADLINE HUSTLE — HALL OF FAME", S.fonts.title28, W / 2 - 440, 30, 880, "center", C.newsRed, C.ink, 1.5)
-    local pRange = (S.scrapPage == 1) and "CHAPTERS 1 TO 8" or "CHAPTERS 9 TO 16"
-    drawTracked(string.format("%s   /   %d TOTAL SNAPS   /   BEST STREAK: %d", pRange, S.photosTaken, math.floor(S.settings.bestStreak or 0)), S.fonts.tiny13, W / 2 - 420, 68, 840, "center", C.ink, 1.0)
+    local pRange = (S.scrapPage == 1) and "CHAPTERS 1 TO 8" or ((S.scrapPage == 2) and "CHAPTERS 9 TO 16" or "CHAPTERS 17 TO 20")
+    local snapWord = (S.photosTaken == 1) and "1 TOTAL SNAP" or string.format("%d TOTAL SNAPS", S.photosTaken)
+    drawTracked(string.format("%s   /   %s   /   BEST STREAK: %d", pRange, snapWord, math.floor(S.settings.bestStreak or 0)), S.fonts.tiny13, W / 2 - 420, 68, 840, "center", C.ink, 1.0)
 
     local cw, ch, gapX, gapY = 238, 198, 34, 20
     local x0 = (W - (4 * cw + 3 * gapX)) / 2
     local y0 = 112
     S.hoverPolaroid = nil
-    local base = (S.scrapPage == 1) and 1 or 9
+    local base = (S.scrapPage - 1) * 8 + 1
     for slot = 1, 8 do
         local chIdx = base + slot - 1
-        local col, row = (slot - 1) % 4, math.floor((slot - 1) / 4)
-        local cx, cy = x0 + col * (cw + gapX) + cw / 2, y0 + row * (ch + gapY) + ch / 2
-        if S.mx >= cx - cw / 2 and S.mx <= cx + cw / 2 and S.my >= cy - ch / 2 and S.my <= cy + ch / 2 then
-            S.hoverPolaroid = { chIdx = chIdx, cx = cx, cy = cy }
+        if chIdx <= #DATA.stages then
+            local col, row = (slot - 1) % 4, math.floor((slot - 1) / 4)
+            local cx, cy = x0 + col * (cw + gapX) + cw / 2, y0 + row * (ch + gapY) + ch / 2
+            if S.mx >= cx - cw / 2 and S.mx <= cx + cw / 2 and S.my >= cy - ch / 2 and S.my <= cy + ch / 2 then
+                S.hoverPolaroid = { chIdx = chIdx, cx = cx, cy = cy }
+            end
         end
     end
 
@@ -3587,7 +3945,7 @@ local function drawScrapbookOverlay(forExport)
 
     for slot = 1, 8 do
         local chIdx = base + slot - 1
-        if not (S.hoverPolaroid and S.hoverPolaroid.chIdx == chIdx) then
+        if chIdx <= #DATA.stages and not (S.hoverPolaroid and S.hoverPolaroid.chIdx == chIdx) then
             local col, row = (slot - 1) % 4, math.floor((slot - 1) / 4)
             drawSlot(chIdx, x0 + col * (cw + gapX) + cw / 2, y0 + row * (ch + gapY) + ch / 2, 1.0)
         end
@@ -3595,24 +3953,24 @@ local function drawScrapbookOverlay(forExport)
     if S.hoverPolaroid and not forExport then drawSlot(S.hoverPolaroid.chIdx, S.hoverPolaroid.cx, S.hoverPolaroid.cy - 8, 1.22) end
 
     -- Editorial takeaway quote + subtle "Kindness vs. Chaos" Press Rating tally
-    local tx, ty, tw, th = 113, 540, 1054, 74
+    local tx, ty, tw, th = 113, 532, 1054, 84
     drawPanel(tx, ty, tw, th, 18, { 0.99, 0.98, 0.95 }, 2.5, 5)
     love.graphics.setFont(S.fonts.body16); setColor(C.ink)
-    love.graphics.printf("Every lens is a megaphone—what you focus on becomes the culture. Choose truth, humor, and kindness over cheap outrage.", tx + 24, ty + 15, 690, "left")
+    love.graphics.printf("Every lens is a megaphone—what you focus on becomes the culture. Choose truth, humor, and kindness over cheap outrage.", tx + 24, ty + 18, 690, "left")
 
     setColor(C.ink, 0.16); love.graphics.setLineWidth(1.5)
     love.graphics.line(tx + 734, ty + 12, tx + 734, ty + th - 12)
 
     local pr = computePressRating()
-    drawTracked("PRESS RATING", S.fonts.tiny13, tx + 754, ty + 9, 276, "left", { 0.42, 0.39, 0.35 }, 0.9)
-    drawOutlinedText(pr.label, S.fonts.pill14, tx + 754, ty + 25, 276, "left", pr.col, C.ink, 0.8)
+    drawTracked("PRESS RATING", S.fonts.tiny13, tx + 754, ty + 11, 276, "left", { 0.42, 0.39, 0.35 }, 0.9)
+    drawOutlinedText(pr.label, S.fonts.pill14, tx + 754, ty + 28, 276, "left", pr.col, C.ink, 0.8)
     -- Two-tone Kindness vs. Chaos bar
-    local bxBar, byBar, bwBar, bhBar = tx + 754, ty + 47, 276, 8
+    local bxBar, byBar, bwBar, bhBar = tx + 754, ty + 50, 276, 8
     setColor(C.newsRed, 0.78); love.graphics.rectangle("fill", bxBar, byBar, bwBar, bhBar, 4, 4)
     setColor(C.mint, 0.95); love.graphics.rectangle("fill", bxBar, byBar, bwBar * (pr.pct / 100), bhBar, 4, 4)
     setColor(C.ink, 0.35); love.graphics.setLineWidth(1); love.graphics.rectangle("line", bxBar, byBar, bwBar, bhBar, 4, 4)
     love.graphics.setFont(S.fonts.tiny13); setColor(C.ink, 0.78)
-    love.graphics.printf(string.format("Kindness %d   /   Chaos %d   (%d%%)", pr.kind, pr.chaos, pr.pct), tx + 754, ty + 56, 276, "left")
+    love.graphics.printf(string.format("Kindness %d   /   Chaos %d   (%d%%)", pr.kind, pr.chaos, pr.pct), tx + 754, ty + 62, 276, "left")
 
     if not forExport then
         drawGlassPill(120, 632, 180, 48, 24, C.blockie, 0.96, 3); drawOutlinedText("PREV PAGE", S.fonts.pill14, 120, 648, 180, "center", { 1, 1, 1 }, C.ink, 1)
@@ -3686,7 +4044,8 @@ function love.load()
         setFullscreenMode(true, true)
     end
     loadAchievements()
-    Audio.init(); initBackdropDecor(); loadStage(1, true, false); S.state = "title"
+    Audio.init(); initBackdropDecor(); loadStage(1, true, false)
+    S.state = (S.settings.lastSeenVersion ~= LOCAL_VERSION) and "whatsnew" or "title"
     syncCursor()
     startBackgroundUpdateCheck()
 end
@@ -3739,6 +4098,8 @@ function love.draw()
     love.graphics.setLineWidth(6); setColor(C.ink); love.graphics.rectangle("line", 0, 0, W, H)
 
     if S.state == "title" then drawTitleScreen()
+    elseif S.state == "whatsnew" then drawTitleScreen(); drawWhatsNewOverlay()
+    elseif S.state == "changelog" then drawTitleScreen(); drawChangelogOverlay()
     elseif S.state == "chapters" then drawChaptersOverlay()
     elseif S.state == "badges" then drawBadgesOverlay()
     elseif S.state == "settings" then drawSettingsOverlay()
@@ -3826,16 +4187,46 @@ function love.mousereleased(x, y, btn)
     if btn == 1 then S.draggingVol = false end
 end
 
+function love.wheelmoved(_, wy)
+    if S.state == "changelog" then
+        S.changelogScroll = clamp((S.changelogScroll or 0) - wy * 44, 0, S.changelogMaxScroll or 0)
+    end
+end
+
 function love.mousepressed(x, y, btn)
     if btn ~= 1 then return end
     x, y = screenToVirtual(x, y)
     S.mx, S.my = x, y
-    if S.state == "title" then
-        if S.updateState == "ready" and S.updateRect then
+    if S.state == "whatsnew" then
+        local px, py, pw, ph = W / 2 - 270, 210, 540, 286
+        local cx, cy, cr = px + pw - 40, py + 42, 18
+        if x >= px + 114 and x <= px + 344 and y >= py + 216 and y <= py + 260 then
+            markVersionSeen(); S.changelogScroll = 0; S.changelogFrom = "title"; S.state = "changelog"; Audio.play("click", 1.08); return
+        end
+        if (x >= px + 360 and x <= px + pw - 24 and y >= py + 216 and y <= py + 260) or dist(x, y, cx, cy) <= cr or x < px or x > px + pw or y < py or y > py + ph then
+            markVersionSeen(); S.state = "title"; Audio.play("click", 1.0); return
+        end
+        return
+    elseif S.state == "changelog" then
+        local px, py, pw, ph = W / 2 - 360, 72, 720, 576
+        local cx, cy, cr = px + pw - 42, py + 44, 19
+        if dist(x, y, cx, cy) <= cr or x < px or x > px + pw or y < py or y > py + ph then
+            S.state = S.changelogFrom or "title"; Audio.play("click", 0.95); return
+        end
+        return
+    elseif S.state == "title" then
+        if S.updateRect then
             local ur = S.updateRect
             if x >= ur.x and x <= ur.x + ur.w and y >= ur.y and y <= ur.y + ur.h then
-                Audio.play("click", 1.12)
-                love.event.quit("restart")
+                if S.updateState == "ready" then
+                    Audio.play("click", 1.12)
+                    love.event.quit("restart")
+                else
+                    Audio.play("click", 1.06)
+                    S.changelogScroll = 0
+                    S.changelogFrom = "title"
+                    S.state = "changelog"
+                end
                 return
             end
         end
@@ -3862,11 +4253,11 @@ function love.mousepressed(x, y, btn)
         end
     elseif S.state == "chapters" then
         local px, py, pw = W / 2 - 510, 42, 1020
-        local cw, ch, gx, gy = 228, 86, 16, 14
-        local x0 = px + (pw - (4 * cw + 3 * gx)) / 2
+        local cw, ch, gx, gy = 186, 84, 12, 14
+        local x0 = px + (pw - (5 * cw + 4 * gx)) / 2
         local y0 = py + 92
-        for i = 1, 16 do
-            local col, row = (i - 1) % 4, math.floor((i - 1) / 4)
+        for i = 1, #DATA.stages do
+            local col, row = (i - 1) % 5, math.floor((i - 1) / 5)
             local rx, ry = x0 + col * (cw + gx), y0 + row * (ch + gy)
             if x >= rx and x <= rx + cw and y >= ry and y <= ry + ch then
                 if i <= (S.settings.highestUnlocked or 1) then
@@ -3932,8 +4323,8 @@ function love.mousepressed(x, y, btn)
         takePhoto()
     elseif S.state == "scrapbook" then
         if y >= 630 and y <= 682 then
-            if x >= 120 and x <= 300 then S.scrapPage = 1; Audio.play("click", 1.0)
-            elseif x >= 318 and x <= 498 then S.scrapPage = 2; Audio.play("click", 1.08)
+            if x >= 120 and x <= 300 then S.scrapPage = ((S.scrapPage - 2) % 3) + 1; Audio.play("click", 1.0)
+            elseif x >= 318 and x <= 498 then S.scrapPage = (S.scrapPage % 3) + 1; Audio.play("click", 1.08)
             elseif x >= 516 and x <= 764 then exportScrapbookPNG()
             elseif x >= 920 and x <= 1160 then startNewRun() end
         end
@@ -3964,7 +4355,17 @@ function love.keypressed(key)
         saveSettings()
         return
     end
-    if S.state == "title" then
+    if S.state == "whatsnew" then
+        if key == "escape" or key == "space" or key == "return" or key == "kpenter" then
+            markVersionSeen(); S.state = "title"; Audio.play("click", 1.0)
+        end
+        return
+    elseif S.state == "changelog" then
+        if key == "escape" then S.state = S.changelogFrom or "title"; Audio.play("click", 0.95)
+        elseif key == "down" then S.changelogScroll = clamp((S.changelogScroll or 0) + 44, 0, S.changelogMaxScroll or 0)
+        elseif key == "up" then S.changelogScroll = clamp((S.changelogScroll or 0) - 44, 0, S.changelogMaxScroll or 0) end
+        return
+    elseif S.state == "title" then
         if key == "up" or key == "w" then
             S.menuIdx = ((S.menuIdx - 2) % 4) + 1; Audio.play("click", 1.0)
         elseif key == "down" or key == "s" then
@@ -3998,8 +4399,8 @@ function love.keypressed(key)
         if key == "escape" then S.state = "paused"; Audio.play("click", 0.9)
         elseif key == "space" or key == "return" or key == "kpenter" then takePhoto() end
     elseif S.state == "scrapbook" then
-        if key == "left" then S.scrapPage = 1
-        elseif key == "right" then S.scrapPage = 2
+        if key == "left" then S.scrapPage = ((S.scrapPage - 2) % 3) + 1
+        elseif key == "right" then S.scrapPage = (S.scrapPage % 3) + 1
         elseif key == "space" or key == "return" then startNewRun() end
     elseif S.state == "paused" then
         if key == "escape" then S.state = "playing"; Audio.play("click", 1.05) end

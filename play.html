@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-  <title>Headline Hustle — Play in Browser (v1.2.0)</title>
+  <title>Headline Hustle — Play in Browser (v1.2.2)</title>
   <meta name="theme-color" content="#161412">
   <style>
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -122,6 +122,105 @@
       .ctrl-pill { min-height: 36px; padding: 0 11px; font-size: 12px; }
       #snapBtn { width: 74px; height: 74px; font-size: 13px; }
     }
+
+    /* Editorial Version History & What's New modals */
+    .hh-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      background: rgba(29, 27, 24, 0.58);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      user-select: text;
+      -webkit-user-select: text;
+    }
+    .hh-backdrop.open { display: flex; }
+
+    .hh-modal {
+      width: min(680px, 100%);
+      max-height: min(82vh, 620px);
+      display: flex;
+      flex-direction: column;
+      border-radius: 26px;
+      background: #fffdf6;
+      color: #1d1b18;
+      border: 2.5px solid #1d1b18;
+      box-shadow: 10px 10px 0 rgba(29, 27, 24, 0.22), 0 28px 70px rgba(0, 0, 0, 0.42);
+      overflow: hidden;
+    }
+    .hh-modal.compact { width: min(500px, 100%); }
+
+    .hh-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 16px 22px;
+      background: #f6f2e9;
+      border-bottom: 1.5px solid rgba(29, 27, 24, 0.14);
+    }
+    .hh-kicker {
+      display: block;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.11em;
+      text-transform: uppercase;
+      color: #e02e29;
+      margin-bottom: 2px;
+    }
+    .hh-title { margin: 0; font-size: 22px; font-weight: 900; letter-spacing: -0.02em; }
+    .hh-close {
+      width: 36px; height: 36px; border-radius: 50%; border: 2px solid #1d1b18;
+      background: #fffdf6; color: #1d1b18; font: 800 18px/1 sans-serif;
+      cursor: pointer; flex: 0 0 36px; display: inline-flex; align-items: center; justify-content: center;
+    }
+    .hh-close:hover { background: #e02e29; color: #fff; }
+
+    .hh-body {
+      padding: 16px 22px 20px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      -webkit-overflow-scrolling: touch;
+    }
+    .hh-entry {
+      padding: 14px 16px;
+      border-radius: 16px;
+      background: #f6f2e9;
+      border: 1.5px solid rgba(29, 27, 24, 0.16);
+    }
+    .hh-entry.latest { background: #fff9df; border: 2px solid #1d1b18; }
+    .hh-entry-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+    .hh-ver { font-size: 16px; font-weight: 900; font-variant-numeric: tabular-nums; }
+    .hh-latest-chip {
+      font-size: 10px; font-weight: 900; letter-spacing: 0.08em; text-transform: uppercase;
+      padding: 2px 8px; border-radius: 999px; background: #e02e29; color: #fff; border: 1.5px solid #1d1b18;
+    }
+    .hh-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 7px; }
+    .hh-item { display: flex; align-items: flex-start; gap: 9px; font-size: 14px; line-height: 1.45; }
+    .hh-tag {
+      flex: 0 0 auto; margin-top: 2px; padding: 2px 7px; border-radius: 6px;
+      font-size: 10px; font-weight: 900; letter-spacing: 0.06em; border: 1.5px solid #1d1b18;
+    }
+    .hh-tag-new { background: #dff5e9; color: #16653e; }
+    .hh-tag-fix { background: #fce3e2; color: #9c1b17; }
+    .hh-tag-polish { background: #e1f0fc; color: #195384; }
+
+    .hh-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; margin-top: 4px; }
+    .hh-btn {
+      min-height: 40px; padding: 8px 18px; border-radius: 999px; border: 2px solid #1d1b18;
+      font: 800 13px/1 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      cursor: pointer;
+    }
+    .hh-btn-sec { background: #f6f2e9; color: #1d1b18; }
+    .hh-btn-sec:hover { background: #fcd624; }
+    .hh-btn-pri { background: #2fb872; color: #fff; }
+    .hh-btn-pri:hover { background: #21965b; }
   </style>
 </head>
 <body>
@@ -138,6 +237,45 @@
   <div id="touchHint">Drag to aim &bull; Tap SNAP</div>
   <button id="snapBtn" type="button" aria-label="Snap Photo">SNAP</button>
 
+  <div class="hh-backdrop" id="wnBackdrop" role="dialog" aria-modal="true" aria-labelledby="wnTitle">
+    <div class="hh-modal compact">
+      <div class="hh-head">
+        <div>
+          <span class="hh-kicker">Updated Edition</span>
+          <h2 class="hh-title" id="wnTitle">What's New in v1.2.2</h2>
+        </div>
+        <button class="hh-close" id="wnClose" type="button" aria-label="Close What's New">&times;</button>
+      </div>
+      <div class="hh-body">
+        <div class="hh-entry latest">
+          <ul class="hh-list">
+            <li class="hh-item">
+              <span class="hh-tag hh-tag-new">[NEW]</span>
+              <span>In-game &amp; web Version History audit log + one-time "What's New" popup on update.</span>
+            </li>
+          </ul>
+        </div>
+        <div class="hh-actions">
+          <button class="hh-btn hh-btn-sec" id="wnOpenHistory" type="button">View Version History</button>
+          <button class="hh-btn hh-btn-pri" id="wnGotIt" type="button">Got It</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="hh-backdrop" id="vhBackdrop" role="dialog" aria-modal="true" aria-labelledby="vhTitle">
+    <div class="hh-modal">
+      <div class="hh-head">
+        <div>
+          <span class="hh-kicker">Editorial Audit Log</span>
+          <h2 class="hh-title" id="vhTitle">Version History</h2>
+        </div>
+        <button class="hh-close" id="vhClose" type="button" aria-label="Close Version History">&times;</button>
+      </div>
+      <div class="hh-body" id="vhBody"></div>
+    </div>
+  </div>
+
   <script>
   (() => {
     'use strict';
@@ -145,7 +283,36 @@
     const W = 1280, H = 720;
     const VF_W = 248, VF_H = 166;
     const HINT_DELAY = 10.0;
-    const VERSION = '1.2.0';
+    const VERSION = '1.2.2';
+    const CHANGELOG = [
+      {
+        ver: 'v1.2.2',
+        latest: true,
+        items: [
+          { tag: 'NEW', text: 'In-game & web Version History audit log + one-time "What\'s New" popup on update.' }
+        ]
+      },
+      {
+        ver: 'v1.2.1',
+        items: [
+          { tag: 'NEW', text: 'Season 2: The Encore (Chapters 17\u201320), 5x4 Chapter Select, 3-page Scrapbook, Space/Enter shortcuts, mobile haptics.' },
+          { tag: 'FIX', text: '"1 SNAP" singular grammar.' },
+          { tag: 'POLISH', text: 'Scrolling Jumbotron headline ticker.' }
+        ]
+      },
+      {
+        ver: 'v1.2.0',
+        items: [
+          { tag: 'NEW', text: 'Instant Web Edition (PC/tablet/mobile), 4 dynamic weather moods, 6 procedural music tracks, PNG Scrapbook export, silent GitHub auto-updater.' }
+        ]
+      },
+      {
+        ver: 'v1.0.0',
+        items: [
+          { tag: 'NEW', text: 'Core camera loop, 16-chapter story campaign, Endless Plaza Sandbox, 8 Press Achievements.' }
+        ]
+      }
+    ];
     const PLAZA = { x1: 84, y1: 334, x2: 1196, y2: 670 };
 
     const C = {
@@ -180,7 +347,11 @@
       { id: 13, name: 'MAYOR DEBATE CIRCUS',      sub: 'Roundie vs. Blockie',     intro: 'Rival mayors trade wild promises across twin podiums. Capture their theatrics and the fair-play handshake.',       lesson: 'Civility Lesson: Conflict gets quick clicks, yet common ground is what actually serves a town.',                 timer: 72, startHype: 38, drain: 4.0, goal: 135, bombers: 2, folx: 24, mode: 'hype',  accent: C.blockie, weather: 'sunset', hasDebate: true },
       { id: 14, name: 'HERO COSTUME CRAZE',       sub: 'Cardboard Justice',       intro: 'Inspired by your headlines, citizens don cardboard capes. Catch heroic poses and inevitable cape trips.',         lesson: 'Empathy Lesson: People mirror the heroes they see on screen — reward heart over bravado.',                       timer: 70, startHype: 38, drain: 4.2, goal: 140, bombers: 3, folx: 26, mode: 'hype',  accent: C.violet,  weather: 'sunny',  hasHeroes: true },
       { id: 15, name: 'THE DOUBLE CRISIS',        sub: 'Meteor & Glitch',         intro: 'The Jumbotron glitches as a cardboard meteor approaches. Frame the Alien-President pinata reveal to save town.',  lesson: 'Fact-Check Lesson: When headlines glitch and fear peaks, check the source before repeating the storm.',          timer: 80, startHype: 100, drain: 1.6, goal: 0,  bombers: 3, folx: 24, mode: 'panic', accent: C.newsRed, weather: 'night',  hasDoubleCrisis: true },
-      { id: 16, name: 'GRAND VIRAL FINALE',       sub: 'All-Star Broadcast',      intro: 'Every character returns under the starry night sky! Reach 150 Hype to unlock the Hall of Fame Scrapbook.',         lesson: 'The Big Picture: Every lens is a megaphone — use yours to lift truth, humor, and kindness.',                     timer: 82, startHype: 42, drain: 4.8, goal: 150, bombers: 3, folx: 28, mode: 'hype',  accent: C.gold,    weather: 'night',  isFinale: true },
+      { id: 16, name: 'GRAND VIRAL FINALE',       sub: 'All-Star Broadcast',      intro: 'Every character returns under the starry night sky! Reach 150 Hype to launch Season 2: The Encore.',             lesson: 'The Big Picture: Every lens is a megaphone — use yours to lift truth, humor, and kindness.',                     timer: 82, startHype: 42, drain: 4.8, goal: 150, bombers: 3, folx: 28, mode: 'hype',  accent: C.gold,    weather: 'night',  isFinale: true },
+      { id: 17, name: 'THE DEEPFAKE MAYOR',       sub: 'Robot Impostor',          intro: 'A cardboard robot impostor is spreading fake announcements. Snap its loose power cord or the real Mayor helping out!', lesson: 'Fact-Check Lesson: Always verify suspicious voices — check the source and unplug the hoax.',                    timer: 76, startHype: 40, drain: 3.8, goal: 140, bombers: 3, folx: 24, mode: 'hype',  accent: C.blockie, weather: 'sunset', hasDeepfake: true },
+      { id: 18, name: 'THE PLAZA BLACKOUT',       sub: 'Lights Out',              intro: 'A starry-night outage kills the Jumbotron and spikes panic! Snap shared lanterns and the bike generator to restore power.', lesson: 'Community Lesson: When the big screen goes dark, neighbors sharing small lights brighten the whole square.', timer: 82, startHype: 100, drain: 1.4, goal: 0, bombers: 2, folx: 24, mode: 'panic', accent: C.newsYellow, weather: 'night', hasBlackout: true },
+      { id: 19, name: 'THE BAKE-OFF WAR',         sub: 'Donuts vs. Brownies',     intro: 'Roundies (donuts) and Blockies (brownies) launch a pastry rivalry. Snap cross-tribe treat trades to unite the plaza!', lesson: 'Empathy Lesson: Turning neighbors into rivals gets clicks; sharing the table builds a community.',               timer: 74, startHype: 40, drain: 4.0, goal: 145, bombers: 3, folx: 26, mode: 'hype',  accent: C.pink,    weather: 'sunny',  hasBakeoff: true },
+      { id: 20, name: 'TIME CAPSULE FESTIVAL',    sub: 'Season 2 Finale',         intro: 'Sheriff, reformed Bandits, Stray Puppy, and Disco UFO reunite at Golden Sunset! Reach 160 Hype for the 20-Chapter Scrapbook.', lesson: 'Season 2 Finale: Remember the best moments you framed — kindness and truth always age the best.',              timer: 86, startHype: 46, drain: 4.6, goal: 160, bombers: 3, folx: 28, mode: 'hype',  accent: C.gold,    weather: 'sunset', isFestival: true, isFinale: true, hasUFO: true, hasPets: true },
     ];
 
     const ENDLESS_STAGE = {
@@ -198,7 +369,7 @@
       { id: 'close_encounter',     title: 'Close Encounter',     desc: 'Photograph the UFO or a tin-foil hat moonwalker.',                col: C.alien,   icon: 'ufo' },
       { id: 'pulitzer_paws',       title: 'Pulitzer Paws',       desc: 'Capture 3 or more cats & puppies in a single frame.',             col: C.pink,    icon: 'paw' },
       { id: 'untouchable_lens',    title: 'Untouchable Lens',    desc: 'Complete any chapter with zero photobombs and zero boring shots.', col: C.blockie, icon: 'star' },
-      { id: 'kindness_ambassador', title: 'Kindness Ambassador', desc: 'Finish the 16-chapter story with a high Kindness rating.',        col: C.gold,    icon: 'heart' },
+      { id: 'kindness_ambassador', title: 'Kindness Ambassador', desc: 'Finish the 20-chapter story with a high Kindness rating.',        col: C.gold,    icon: 'heart' },
       { id: 'press_legend',        title: 'Press Legend',        desc: 'Reach 500+ Hype in Endless Plaza Sandbox mode.',                  col: C.violet,  icon: 'crown' },
     ];
 
@@ -227,6 +398,12 @@
       capetrip:  { label: 'CAPE PRATFALL',   tag: 'COMEDY',     col: C.gold,    hype: 42, panic: 0,   sub: 'Every origin story has a blooper reel.', headlines: ['NO CAPES: Cardboard hero nails epic landing straight onto own cape!', 'CROWD FAVORITE: Even the confused cat gives the landing nine out of ten!'] },
       pinata:    { label: 'METEOR PINATA',   tag: 'REVEAL',     col: C.pink,    hype: 52, panic: -52, sub: 'A double crisis turns into a block party.', headlines: ['DOUBLE RELIEF: Approaching cardboard meteor revealed to be a giant party pinata!', 'EARTH SAVED: Glitchy Jumbotron clears up as confetti blankets the entire plaza!'] },
       umbrella:  { label: 'UMBRELLA STYLE',  tag: 'RAINY DAY',  col: C.blockie, hype: 30, panic: -18, sub: 'Colorful umbrellas brighten the rain.', headlines: ['COZY FORECAST: Colorful umbrellas bloom across the town square in the drizzle!', 'RAINY REPORT: Puddle-jumping neighbors turn a wet afternoon into a parade!', 'STYLE WATCH: Polka-dot parasols officially defeat gloomy skies on Channel 4!'] },
+      cordplug:  { label: 'UNPLUGGED FAKE',  tag: 'FACT-CHECK', col: C.mint,    hype: 44, panic: -20, sub: 'Loose cord exposes the robot hoax!', headlines: ['EXPOSED LIVE: Cardboard Deepfake Mayor caught with loose sparking power cord!', 'FACT-CHECK WIN: Duct-tape impostor shuts down mid-speech as town laughs aloud!'] },
+      realmayor: { label: 'REAL LEADERSHIP', tag: 'TRUTH',      col: C.blockie, hype: 40, panic: -18, sub: 'Real Mayor quietly helps neighbors.', headlines: ['REAL DEAL: Genuine Mayor skips spotlights to help carry groceries across square!', 'TRUTH WINS: Calm kindness easily defeats flashy robot impostor announcements!'] },
+      bikegen:   { label: 'BIKE GENERATOR',  tag: 'TEAMWORK',   col: C.newsYellow, hype: 46, panic: -38, sub: 'Pedaling together lights the plaza!', headlines: ['POWER RESTORED: Neighbors pedal tandem bike generator to reboot the Jumbotron!', 'BRIGHT IDEA: Teamwork turns a pitch-black outage into an unforgettable night!'] },
+      lantern:   { label: 'LANTERN GLOW',    tag: 'UNITY',      col: C.orange,  hype: 36, panic: -28, sub: 'Small lights steady a nervous crowd.', headlines: ['GLOWING HOPE: Roundies and Blockies share warm paper lanterns in the blackout!', 'STARRY CALM: Fireflies and lanterns gently erase panic across the town square!'] },
+      bakefight: { label: 'BAKERY BRAWL',    tag: 'RIVALRY',    col: C.orange,  hype: 30, panic: 6,   sub: 'Sprinkles fly across rival tables.', headlines: ['FOOD FIGHT: Glazed donuts and fudge brownies collide in plaza Bake-Off War!', 'CRUMB REPORT: Frosted rivalry threatens to divide the afternoon picnic tables!'] },
+      treattrade:{ label: 'TREAT TRUCE',     tag: 'HARMONY',    col: C.pink,    hype: 46, panic: -22, sub: 'Donuts meet brownies at one table!', headlines: ['SWEET PEACE: Roundies and Blockies trade donuts for brownies and call a truce!', 'DELICIOUS UNITY: Best bite in town combines glazed frosting with warm fudge!'] },
       sign:      { label: 'DOOMSDAY SIGN',   tag: 'ALARM',      col: C.newsYellow, hype: -10, panic: 8, sub: 'During a crisis, aim at hugs or music.', headlines: ['ALARMIST ALERT: Panicked citizen waves cardboard sign claiming doom maybe soon!', 'MEDIA TIP: Look past loud warnings and photograph calm neighbors instead!'] },
       panic:     { label: 'STOKING PANIC',   tag: 'PENALTY',    col: C.newsRed, hype: -12, panic: 10,  sub: 'Hugs, music, and snacks lower panic.', headlines: ['PANIC SPIKE: Broadcasting screaming crowds makes the entire town run faster!', 'TRY AGAIN: Seek out soothing music, snacks, or the burrito twist!'] },
       photobomb: { label: 'PHOTOBOMBED',     tag: 'BLOCKED',    col: C.bomber,  hype: -18, panic: 8,   sub: 'Pause briefly after his warning badge.', headlines: ['RUINED SHOT: Local clout-chaser completely photobombed the scene at the last second!', 'CAMERA HIJACKED: Sunglasses menace jumps into frame to steal the spotlight!'] },
@@ -235,9 +412,13 @@
       festival:  { label: 'ALL-STAR FINALE', tag: 'LEGENDARY',  col: C.gold,    hype: 38,  panic: 0,   sub: 'Every hero shares the spotlight.', headlines: ['HALL OF FAME: Every hero from all sixteen chapters celebrates in harmony!', 'GRAND ENCORE: Sixteen wild stories unite into one unforgettable celebration!'] }
     };
 
-    const PRESS_KIND = new Set(['wholesome','music','burrito','alien','pets','truckfix','handshake','pinata','festival','bust','vipslip','hero','umbrella']);
-    const PRESS_CHAOS = new Set(['drama','panic','sign','photobomb','stale','boring','tabloid','vip','debate']);
+    const PRESS_KIND = new Set(['wholesome','music','burrito','alien','pets','truckfix','handshake','pinata','festival','bust','vipslip','hero','umbrella','cordplug','realmayor','bikegen','lantern','treattrade']);
+    const PRESS_CHAOS = new Set(['drama','panic','sign','photobomb','stale','boring','tabloid','vip','debate','bakefight']);
     const WEATHER_CYCLE = ['sunny', 'sunset', 'rain', 'night'];
+
+    function haptic(pat) {
+      try { if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') navigator.vibrate(pat); } catch {}
+    }
 
     const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
     const lerp = (a, b, t) => a + (b - a) * t;
@@ -300,6 +481,7 @@
         if (typeof d.highestUnlocked === 'number') S.settings.highestUnlocked = clamp(Math.floor(d.highestUnlocked), 1, STAGES.length);
         if (typeof d.endlessHigh === 'number') S.settings.endlessHigh = Math.max(0, Math.floor(d.endlessHigh));
         if (typeof d.bestStreak === 'number') S.settings.bestStreak = Math.max(0, Math.floor(d.bestStreak));
+        if (typeof d.lastSeenVersion === 'string') S.settings.lastSeenVersion = d.lastSeenVersion;
         if (d.achievements && typeof d.achievements === 'object') S.achievements = d.achievements;
       } catch {}
       AudioSys.muted = S.settings.muted;
@@ -432,7 +614,8 @@
     const achCount = () => ACHIEVEMENTS.filter(a => S.achievements[a.id]).length;
 
     function editorialNote(tid, sIdx) {
-      if (tid === 'burrito' || tid === 'pinata') return 'FACT-CHECK: Verifying the facts defused mass panic in one broadcast.';
+      if (tid === 'burrito' || tid === 'pinata' || tid === 'cordplug') return 'FACT-CHECK: Verifying the facts defused the hoax in one broadcast.';
+      if (tid === 'bikegen' || tid === 'lantern' || tid === 'treattrade' || tid === 'realmayor') return 'EMPATHY: Sharing light, truth, and snacks unites everyone fastest.';
       if (tid === 'alien') return 'PERSPECTIVE: Curiosity turned a scary headline into a new neighbor.';
       if (tid === 'tabloid') return 'FACT-CHECK: Calm reporting outlasts loud rumors and noise.';
       if (tid === 'handshake') return 'EMPATHY: Common ground doesn\'t shout, yet it unites the town.';
@@ -520,6 +703,16 @@
       }
       if (st.hasHeroes) { const h = take(); if (h) { h.mood = 'hero'; h.moodT = 15; } const t = take(); if (t) { t.mood = 'capetrip'; t.moodT = 14; } }
       if (st.hasTruck) { const j = take(); if (j) { j.mood = 'juggle'; j.moodT = 16; } }
+      if (st.hasBlackout) {
+        const l1 = take(), l2 = take();
+        if (l1) { l1.mood = 'lantern'; l1.moodT = 18; l1.expr = 'love'; }
+        if (l2) { l2.mood = 'lantern'; l2.moodT = 18; l2.expr = 'love'; }
+      }
+      if (st.hasBakeoff) {
+        const b1 = take(), b2 = take();
+        if (b1) { b1.mood = 'bakefight'; b1.moodT = 16; b1.expr = 'mad'; }
+        if (b2) { b2.mood = 'treattrade'; b2.moodT = 16; b2.expr = 'love'; }
+      }
       if (st.isEndless) { const f = take(); if (f) { f.mood = 'tinfoil'; f.moodT = 15; } const m = take(); if (m) { m.mood = 'music'; m.moodT = 15; } }
     }
 
@@ -553,10 +746,22 @@
         S.specials.push({ role: 'mayorR', x: 440, y: 470, tx: 440, ty: 470, facing: 1, sub: 'argue', timer: 4 });
         S.specials.push({ role: 'mayorB', x: 840, y: 470, tx: 840, ty: 470, facing: -1, sub: 'argue', timer: 4 });
       }
+      if (st.hasDeepfake) {
+        S.specials.push({ role: 'robotmayor', x: 420, y: 470, tx: 520, ty: 485, facing: 1, sub: 'cord', timer: 4 });
+        S.specials.push({ role: 'realmayor',  x: 860, y: 495, tx: 760, ty: 515, facing: -1, sub: 'help', timer: 4 });
+      }
+      if (st.hasBlackout) {
+        S.specials.push({ role: 'bikegen', x: 640, y: 545, tx: 640, ty: 545, facing: 1, sub: 'pedal', timer: 99 });
+      }
+      if (st.hasBakeoff) {
+        S.specials.push({ role: 'donuts',   x: 340, y: 495, tx: 340, ty: 495, facing: 1, sub: 'table', timer: 99 });
+        S.specials.push({ role: 'brownies', x: 940, y: 495, tx: 940, ty: 495, facing: -1, sub: 'table', timer: 99 });
+      }
       if (st.isFestival || st.isFinale) {
         S.specials.push(
           { role: 'sheriff', x: 240, y: 470, tx: 240, ty: 470, facing: 1, sub: 'party', timer: 99 },
-          { role: 'alien', x: 640, y: 520, tx: 640, ty: 520, facing: 1, sub: 'wave', timer: 99 },
+          { role: 'bandit',  x: 325, y: 485, tx: 325, ty: 485, facing: -1, sub: 'party', timer: 99 },
+          { role: 'alien',   x: 640, y: 520, tx: 640, ty: 520, facing: 1, sub: 'wave', timer: 99 },
           { role: 'president', x: 960, y: 475, tx: 960, ty: 475, facing: -1, sub: 'burrito', timer: 99 }
         );
       }
@@ -619,6 +824,10 @@
           if (sp.role === 'mechanic') sawM = true;
           if (sp.role === 'mayorR') sawMR = true;
           if (sp.role === 'mayorB') sawMB = true;
+          if (sp.role === 'robotmayor') return 'cordplug';
+          if (sp.role === 'realmayor') return 'realmayor';
+          if (sp.role === 'bikegen') return 'bikegen';
+          if (sp.role === 'donuts' || sp.role === 'brownies') return 'bakefight';
         }
       }
       if (st.hasDoubleCrisis && sawAl) return 'pinata';
@@ -642,10 +851,10 @@
         }
       }
       if (st.mode === 'panic') {
-        for (const k of ['wholesome', 'music', 'tinfoil', 'sign', 'panic']) if (scores[k]) return k;
+        for (const k of ['wholesome', 'music', 'lantern', 'tinfoil', 'sign', 'panic']) if (scores[k]) return k;
       }
       let best = 'boring', bv = 0;
-      for (const k of ['hat', 'conga', 'drama', 'wholesome', 'music', 'tinfoil', 'hero', 'capetrip', 'juggle']) {
+      for (const k of ['hat', 'conga', 'drama', 'wholesome', 'music', 'lantern', 'tinfoil', 'hero', 'capetrip', 'juggle', 'treattrade', 'bakefight']) {
         if ((scores[k] || 0) > bv) { bv = scores[k]; best = k; }
       }
       if (best === 'boring' && curWeather() === 'rain' && S.peeps.some(p => p.x >= x1 && p.x <= x2 && p.y >= y1 && p.y <= y2)) return 'umbrella';
@@ -721,6 +930,7 @@
       AudioSys.play('shutter');
       if (isGood) {
         AudioSys.play('news');
+        haptic(S.streak >= 3 ? [20, 40, 30] : 20);
         S.lastTrend = kind;
         // Mild crowd contagion
         let n = 0;
@@ -729,7 +939,10 @@
             p.mood = kind; p.moodT = 14; p.expr = kind === 'wholesome' ? 'love' : (kind === 'drama' ? 'gasp' : 'happy'); n++;
           }
         }
-      } else AudioSys.play('oof');
+      } else {
+        AudioSys.play('oof');
+        haptic([60, 40, 60]);
+      }
 
       const entry = { snap, headline, label: tr.label, tag: tr.tag, tid: kind, col: tr.col, delta };
       S.scrapbook.push(entry);
@@ -884,15 +1097,37 @@
         panel(c, jx + jw - 82, jy + jh - 14, 48, 56, 6, C.stoneSh, 3.5, 5);
         panel(c, jx, jy, jw, jh, 20, C.bezel, 4, 7);
         const sx = jx + 42, sy = jy + 18, sw = jw - 84, sh = jh - 62;
-        panel(c, sx, sy, sw, sh, 10, C.screenBg, 3);
-        if (S.jumbotronCanvas) c.drawImage(S.jumbotronCanvas, sx + 4, sy + 4, sw - 8, sh - 8);
-        else textOut(c, 'POINT CAMERA & SNAP!', sx + sw / 2, sy + sh / 2, `800 18px ${FONT_UI}`, C.newsYellow, 'center', C.ink, 3);
+        panel(c, sx, sy, sw, sh, 10, (st.hasBlackout && !S.crisisCalmed) ? '#14151a' : C.screenBg, 3);
+        if (st.hasBlackout && !S.crisisCalmed) {
+          textOut(c, 'BLACKOUT — NO SIGNAL', sx + sw / 2, sy + sh / 2, `800 16px ${FONT_UI}`, C.newsYellow, 'center', C.ink, 2);
+        } else if (S.jumbotronCanvas) {
+          c.drawImage(S.jumbotronCanvas, sx + 4, sy + 4, sw - 8, sh - 8);
+        } else {
+          textOut(c, 'POINT CAMERA & SNAP!', sx + sw / 2, sy + sh / 2, `800 18px ${FONT_UI}`, C.newsYellow, 'center', C.ink, 3);
+        }
         panel(c, sx + 10, sy + 8, 66, 22, 6, C.newsRed, 2);
         if (Math.floor(S.t * 2.5) % 2 === 0) { c.fillStyle = C.newsYellow; c.beginPath(); c.arc(sx + 22, sy + 19, 4.5, 0, Math.PI * 2); c.fill(); }
         textOut(c, 'LIVE', sx + 48, sy + 19, `900 12px ${FONT_UI}`, '#fff');
-        panel(c, sx, sy + sh + 4, sw, 30, 6, S.jumbotronColor, 2.5);
-        const shortH = S.jumbotronHeadline.length > 44 ? S.jumbotronHeadline.slice(0, 42) + '…' : S.jumbotronHeadline;
-        textOut(c, shortH, sx + sw / 2, sy + sh + 19, `800 12px ${FONT_UI}`, '#fff', 'center', C.ink, 2);
+        // Smooth horizontal marquee ticker (never cuts off with "...")
+        const tickerBg = (st.hasBlackout && !S.crisisCalmed) ? '#3a3a3d' : S.jumbotronColor;
+        panel(c, sx, sy + sh + 4, sw, 30, 6, tickerBg, 2.5);
+        c.save();
+        roundRectPath(c, sx + 4, sy + sh + 6, sw - 8, 26, 4);
+        c.clip();
+        c.font = `800 12.5px ${FONT_UI}`;
+        const hTxt = S.jumbotronHeadline;
+        const tw = c.measureText(hTxt).width;
+        const innerW = sw - 16;
+        if (tw <= innerW) {
+          textOut(c, hTxt, sx + sw / 2, sy + sh + 19, `800 12.5px ${FONT_UI}`, '#fff', 'center', C.ink, 2);
+        } else {
+          const gap = 56;
+          const totalW = tw + gap;
+          const scrollX = (S.t * 58) % totalW;
+          textOut(c, hTxt, sx + 8 - scrollX, sy + sh + 19, `800 12.5px ${FONT_UI}`, '#fff', 'left', C.ink, 2);
+          textOut(c, hTxt, sx + 8 - scrollX + totalW, sy + sh + 19, `800 12.5px ${FONT_UI}`, '#fff', 'left', C.ink, 2);
+        }
+        c.restore();
       }
     }
 
@@ -964,9 +1199,11 @@
           textOut(c, r.kind === 'cat' ? 'c' : 'd', r.x, r.y - 14, `900 1px rgba(0,0,0,0)`, 'transparent');
           c.fillStyle = C.ink; c.beginPath(); c.arc(r.x - 4, r.y - 2, 2, 0, Math.PI * 2); c.arc(r.x + 4, r.y - 2, 2, 0, Math.PI * 2); c.fill();
         } else if (it.t === 'sp') {
-          const cols = { bandit: '#333', sheriff: C.sheriff, president: C.presSuit, alien: C.alien, vip: C.gold, mechanic: C.mint, mayorR: C.roundie, mayorB: C.blockie };
+          const cols = { bandit: '#333', sheriff: C.sheriff, president: C.presSuit, alien: C.alien, vip: C.gold, mechanic: C.mint, mayorR: C.roundie, mayorB: C.blockie, robotmayor: '#9da5b0', realmayor: C.blockie, bikegen: C.newsYellow, donuts: C.pink, brownies: '#6b4226' };
           panel(c, r.x - 20, r.y - 24, 40, 44, 12, cols[r.role] || C.gold, 3, 4);
-          textOut(c, r.role.toUpperCase(), r.x, r.y - 34, `900 11px ${FONT_UI}`, '#fff', 'center', C.ink, 3);
+          const lbls = { robotmayor: 'FAKE BOT', realmayor: 'MAYOR', bikegen: 'BIKE GEN', donuts: 'DONUTS', brownies: 'BROWNIES' };
+          textOut(c, lbls[r.role] || r.role.toUpperCase(), r.x, r.y - 34, `900 11px ${FONT_UI}`, '#fff', 'center', C.ink, 3);
+          if (r.role === 'robotmayor') textOut(c, '~⚡~', r.x + 26, r.y + 16, `900 14px ${FONT_UI}`, C.newsYellow, 'center', C.ink, 2);
           if (r.role === 'bandit') textOut(c, '$', r.x + 22, r.y + 4, `900 18px ${FONT_UI}`, C.newsYellow, 'center', C.ink, 3);
           if (r.role === 'president' && r.sub === 'burrito') textOut(c, 'BURRITO!', r.x, r.y + 30, `900 11px ${FONT_UI}`, C.pink, 'center', C.ink, 2.5);
         } else {
@@ -1019,7 +1256,7 @@
       c.fillStyle = 'rgba(246,242,233,0.90)'; c.fillRect(0, 0, W, 74);
       c.strokeStyle = 'rgba(29,27,24,0.14)'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(0, 74); c.lineTo(W, 74); c.stroke();
       panel(c, 16, 15, 290, 44, 22, st.accent, 2.5, 3);
-      textOut(c, st.isEndless ? 'ENDLESS PLAZA SANDBOX' : `CH ${st.id}/16  ${st.name}`, 161, 37, `800 13px ${FONT_UI}`, st.isEndless ? C.ink : '#fff');
+      textOut(c, st.isEndless ? 'ENDLESS PLAZA SANDBOX' : `CH ${st.id}/20  ${st.name}`, 161, 37, `800 13px ${FONT_UI}`, st.isEndless ? C.ink : '#fff');
 
       const hx = 312, hy = 15, hw = 436, hh = 44;
       panel(c, hx, hy, hw, hh, 22, '#24211e', 2.5, 3);
@@ -1036,7 +1273,7 @@
       panel(c, 760, 15, 102, 44, 22, st.isEndless ? C.gold : (S.timer <= 12 ? C.newsRed : '#fffdf6'), 2.5, 3);
       textOut(c, st.isEndless ? 'NO TIMER' : `${Math.ceil(S.timer)}s`, 811, 37, `800 17px ${FONT_UI}`, (!st.isEndless && S.timer <= 12) ? '#fff' : C.ink);
       panel(c, 874, 15, 122, 44, 22, C.blockie, 2.5, 3);
-      textOut(c, `${S.photosTaken} SNAPS`, 935, 37, `800 13px ${FONT_UI}`, '#fff', 'center', C.ink, 2);
+      textOut(c, `${S.photosTaken} ${S.photosTaken === 1 ? 'SNAP' : 'SNAPS'}`, 935, 37, `800 13px ${FONT_UI}`, '#fff', 'center', C.ink, 2);
 
       if (S.streak >= 3 && S.state === 'playing') {
         const is3x = S.streak >= 6;
@@ -1138,10 +1375,12 @@
       c.strokeStyle = C.wood; c.lineWidth = 10; roundRectPath(c, 10, 10, W - 20, H - 20, 18); c.stroke();
       panel(c, W / 2 - 440, 22, 880, 72, 22, C.newsYellow, 3, 5);
       textOut(c, 'HEADLINE HUSTLE — HALL OF FAME', W / 2, 48, `900 28px ${FONT_UI}`, C.newsRed, 'center', C.ink, 2);
-      textOut(c, `CHAPTERS ${S.scrapPage === 1 ? '1 TO 8' : '9 TO 16'}  /  ${S.photosTaken} TOTAL SNAPS  /  BEST STREAK: ${S.settings.bestStreak}`, W / 2, 76, `800 13px ${FONT_UI}`, C.ink);
+      const pLabel = S.scrapPage === 1 ? '1 TO 8' : (S.scrapPage === 2 ? '9 TO 16' : '17 TO 20');
+      textOut(c, `CHAPTERS ${pLabel}  /  ${S.photosTaken} TOTAL ${S.photosTaken === 1 ? 'SNAP' : 'SNAPS'}  /  BEST STREAK: ${S.settings.bestStreak}`, W / 2, 76, `800 13px ${FONT_UI}`, C.ink);
       const cw = 238, ch = 198, gx = 34, gy = 20, x0 = (W - (4 * cw + 3 * gx)) / 2, y0 = 112;
-      const base = S.scrapPage === 1 ? 1 : 9;
-      for (let slot = 0; slot < 8; slot++) {
+      const base = S.scrapPage === 1 ? 1 : (S.scrapPage === 2 ? 9 : 17);
+      const slots = S.scrapPage === 3 ? 4 : 8;
+      for (let slot = 0; slot < slots; slot++) {
         const idx = base + slot, item = S.chapterPhotos[idx], st = STAGES[idx - 1];
         const col = slot % 4, row = Math.floor(slot / 4), x = x0 + col * (cw + gx), y = y0 + row * (ch + gy);
         panel(c, x, y, cw, ch, 12, '#fffdf6', 2.5, 5);
@@ -1296,7 +1535,7 @@
         panel(ctx, W / 2 - 360, 78, 720, 198, 30, 'rgba(255,253,246,0.92)', 3, 10);
         drawLogoEmblem(ctx, W / 2, 68, S.t);
         panel(ctx, W / 2 - 134, 110, 268, 26, 13, C.newsRed, 2);
-        textOut(ctx, '16-CHAPTER STORY CAMPAIGN', W / 2, 123, `800 12px ${FONT_UI}`, '#fff');
+        textOut(ctx, '20-CHAPTER STORY CAMPAIGN', W / 2, 123, `800 12px ${FONT_UI}`, '#fff');
         textOut(ctx, 'HEADLINE HUSTLE', W / 2, 182, `900 62px ${FONT_DISP}`, C.ink);
         textOut(ctx, 'Snap the chaos. Shape the town.', W / 2, 232, `700 20px ${FONT_UI}`, C.newsRed);
         getMenuRects().forEach((it, i) => {
@@ -1308,9 +1547,10 @@
           panel(ctx, W / 2 - 150, 558, 300, 38, 19, C.newsYellow, 2.5, 3);
           textOut(ctx, `CONTINUE CHAPTER ${S.settings.highestUnlocked}`, W / 2, 577, `800 13px ${FONT_UI}`, C.ink);
         }
-        panel(ctx, 22, H - 54, 192, 34, 17, 'rgba(255,253,246,0.92)', 2);
-        ctx.fillStyle = C.mint; ctx.beginPath(); ctx.arc(38, H - 37, 4.5, 0, Math.PI * 2); ctx.fill();
-        textOut(ctx, `v${VERSION}  •  Web Edition`, 124, H - 37, `800 13px ${FONT_UI}`, C.ink);
+        const vHov = S.mx >= 22 && S.mx <= 228 && S.my >= H - 54 && S.my <= H - 20;
+        panel(ctx, 22, H - 54, 206, 34, 17, vHov ? C.newsYellow : 'rgba(255,253,246,0.92)', vHov ? 2.5 : 2);
+        ctx.fillStyle = vHov ? C.newsRed : C.mint; ctx.beginPath(); ctx.arc(38, H - 37, 4.5, 0, Math.PI * 2); ctx.fill();
+        textOut(ctx, `v${VERSION}  •  Web Edition`, 131, H - 37, `800 13px ${FONT_UI}`, C.ink);
         panel(ctx, W - 200, H - 54, 178, 34, 17, 'rgba(255,253,246,0.92)', 2);
         textOut(ctx, `Press Badges  ${achCount()}/${ACHIEVEMENTS.length}`, W - 111, H - 37, `800 13px ${FONT_UI}`, C.ink);
       } else if (S.state === 'chapters') {
@@ -1318,16 +1558,16 @@
         panel(ctx, 130, 42, 1020, 636, 28, '#fffdf6', 3, 12);
         textOut(ctx, 'CHAPTER SELECT', W / 2, 70, `800 13px ${FONT_UI}`, C.newsRed);
         textOut(ctx, 'Replay Any Unlocked Chapter or Go Endless', W / 2, 98, `800 26px ${FONT_UI}`, C.ink);
-        const cw = 228, ch = 86, gx = 16, gy = 14, x0 = 130 + (1020 - (4 * cw + 3 * gx)) / 2, y0 = 134;
+        const cw = 186, ch = 84, gx = 12, gy = 14, x0 = 130 + (1020 - (5 * cw + 4 * gx)) / 2, y0 = 134;
         STAGES.forEach((st, idx) => {
-          const rx = x0 + (idx % 4) * (cw + gx), ry = y0 + Math.floor(idx / 4) * (ch + gy);
+          const rx = x0 + (idx % 5) * (cw + gx), ry = y0 + Math.floor(idx / 5) * (ch + gy);
           const un = idx + 1 <= S.settings.highestUnlocked;
-          panel(ctx, rx, ry, cw, ch, 16, un ? C.paper : '#dedad0', 2);
-          panel(ctx, rx + 10, ry + 10, 56, 22, 11, un ? st.accent : C.stone, 0);
-          textOut(ctx, `CH ${st.id}`, rx + 38, ry + 21, `800 12px ${FONT_UI}`, '#fff');
-          if (!un) textOut(ctx, 'LOCKED', rx + cw - 12, ry + 21, `800 11px ${FONT_UI}`, '#736d65', 'right');
-          textOut(ctx, st.name, rx + 12, ry + 50, `800 12px ${FONT_UI}`, un ? C.ink : '#736d65', 'left');
-          textOut(ctx, st.sub, rx + 12, ry + 68, `600 11.5px ${FONT_UI}`, '#6b655c', 'left');
+          panel(ctx, rx, ry, cw, ch, 14, un ? C.paper : '#dedad0', 2);
+          panel(ctx, rx + 8, ry + 8, 52, 20, 10, un ? st.accent : C.stone, 0);
+          textOut(ctx, `CH ${st.id}`, rx + 34, ry + 18, `800 11px ${FONT_UI}`, st.id === 18 ? C.ink : '#fff');
+          if (!un) textOut(ctx, 'LOCKED', rx + cw - 10, ry + 18, `800 10px ${FONT_UI}`, '#736d65', 'right');
+          textOut(ctx, st.name, rx + 10, ry + 48, `800 10.5px ${FONT_UI}`, un ? C.ink : '#736d65', 'left');
+          textOut(ctx, st.sub, rx + 10, ry + 66, `600 10.5px ${FONT_UI}`, '#6b655c', 'left');
         });
         panel(ctx, 190, 538, 900, 62, 31, C.newsYellow, 3, 4);
         textOut(ctx, 'ENDLESS PLAZA SANDBOX', 230, 569, `900 24px ${FONT_UI}`, C.ink, 'left');
@@ -1389,7 +1629,7 @@
         ctx.fillStyle = 'rgba(29,27,24,0.62)'; ctx.fillRect(0, 0, W, H);
         panel(ctx, W / 2 - 380, 126, 760, 466, 28, '#fffdf6', 3, 12);
         panel(ctx, W / 2 - 352, 152, 704, 86, 18, st.accent, 2.5);
-        textOut(ctx, st.isEndless ? 'SANDBOX MODE' : `CHAPTER ${st.id} OF 16`, W / 2, 176, `800 13px ${FONT_UI}`, st.isEndless ? C.ink : C.newsYellow);
+        textOut(ctx, st.isEndless ? 'SANDBOX MODE' : `CHAPTER ${st.id} OF 20`, W / 2, 176, `800 13px ${FONT_UI}`, st.isEndless ? C.ink : C.newsYellow);
         textOut(ctx, st.name, W / 2, 208, `900 28px ${FONT_UI}`, st.isEndless ? C.ink : '#fff', 'center', st.isEndless ? null : C.ink, 3);
         textOut(ctx, st.sub, W / 2, 268, `700 20px ${FONT_UI}`, C.newsRed);
         wrapText(ctx, st.intro, W / 2, 294, 650, 24, 'center', C.ink, `500 16px ${FONT_UI}`);
@@ -1480,8 +1720,10 @@
     }
 
     function handleClick(x, y) {
+      if (isModalOpen()) return;
       AudioSys.unlock();
       if (S.state === 'title') {
+        if (x >= 22 && x <= 228 && y >= H - 54 && y <= H - 20) { openVersionHistory(); AudioSys.play('click', 1.05); return; }
         if (x >= W - 200 && x <= W - 22 && y >= H - 54 && y <= H - 20) { S.badgesFrom = 'title'; S.state = 'badges'; AudioSys.play('click'); syncWebControls(); return; }
         for (let i = 0; i < getMenuRects().length; i++) {
           const it = getMenuRects()[i];
@@ -1496,9 +1738,9 @@
         }
         if (S.settings.highestUnlocked > 1 && x >= W / 2 - 150 && x <= W / 2 + 150 && y >= 558 && y <= 596) loadStage(S.settings.highestUnlocked, true, true);
       } else if (S.state === 'chapters') {
-        const cw = 228, ch = 86, gx = 16, gy = 14, x0 = 130 + (1020 - (4 * cw + 3 * gx)) / 2, y0 = 134;
+        const cw = 186, ch = 84, gx = 12, gy = 14, x0 = 130 + (1020 - (5 * cw + 4 * gx)) / 2, y0 = 134;
         for (let i = 0; i < STAGES.length; i++) {
-          const rx = x0 + (i % 4) * (cw + gx), ry = y0 + Math.floor(i / 4) * (ch + gy);
+          const rx = x0 + (i % 5) * (cw + gx), ry = y0 + Math.floor(i / 5) * (ch + gy);
           if (x >= rx && x <= rx + cw && y >= ry && y <= ry + ch) {
             if (i + 1 <= S.settings.highestUnlocked) loadStage(i + 1, true, true); else AudioSys.play('oof');
             return;
@@ -1534,8 +1776,8 @@
         }
       } else if (S.state === 'scrapbook') {
         if (y >= 632 && y <= 680) {
-          if (x >= 120 && x <= 300) S.scrapPage = 1;
-          else if (x >= 318 && x <= 498) S.scrapPage = 2;
+          if (x >= 120 && x <= 300) S.scrapPage = S.scrapPage > 1 ? S.scrapPage - 1 : 3;
+          else if (x >= 318 && x <= 498) S.scrapPage = S.scrapPage < 3 ? S.scrapPage + 1 : 1;
           else if (x >= 516 && x <= 764) exportScrapbookPNG();
           else if (x >= 920 && x <= 1160) loadStage(1, true, true);
         }
@@ -1586,7 +1828,86 @@
       AudioSys.play('click'); syncWebControls();
     });
 
+    // ---- Version History & One-Time What's New Modals ----
+    const vhBackdrop = document.getElementById('vhBackdrop');
+    const vhBody = document.getElementById('vhBody');
+    const vhClose = document.getElementById('vhClose');
+    const wnBackdrop = document.getElementById('wnBackdrop');
+    const wnClose = document.getElementById('wnClose');
+    const wnGotIt = document.getElementById('wnGotIt');
+    const wnOpenHistory = document.getElementById('wnOpenHistory');
+
+    function isModalOpen() {
+      return vhBackdrop.classList.contains('open') || wnBackdrop.classList.contains('open');
+    }
+    function renderChangelogModal() {
+      vhBody.innerHTML = '';
+      CHANGELOG.forEach(entry => {
+        const card = document.createElement('article');
+        card.className = 'hh-entry' + (entry.latest ? ' latest' : '');
+        const head = document.createElement('div');
+        head.className = 'hh-entry-head';
+        const vEl = document.createElement('span');
+        vEl.className = 'hh-ver';
+        vEl.textContent = entry.ver;
+        head.appendChild(vEl);
+        if (entry.latest) {
+          const b = document.createElement('span');
+          b.className = 'hh-latest-chip';
+          b.textContent = 'Latest';
+          head.appendChild(b);
+        }
+        card.appendChild(head);
+        const ul = document.createElement('ul');
+        ul.className = 'hh-list';
+        entry.items.forEach(it => {
+          const li = document.createElement('li');
+          li.className = 'hh-item';
+          const tag = document.createElement('span');
+          tag.className = 'hh-tag hh-tag-' + it.tag.toLowerCase();
+          tag.textContent = `[${it.tag}]`;
+          const txt = document.createElement('span');
+          txt.textContent = it.text;
+          li.appendChild(tag);
+          li.appendChild(txt);
+          ul.appendChild(li);
+        });
+        card.appendChild(ul);
+        vhBody.appendChild(card);
+      });
+    }
+    function markVersionSeen() {
+      if (S.settings.lastSeenVersion !== VERSION) {
+        S.settings.lastSeenVersion = VERSION;
+        persist();
+      }
+    }
+    function openVersionHistory() {
+      wnBackdrop.classList.remove('open');
+      markVersionSeen();
+      vhBackdrop.classList.add('open');
+      vhClose.focus();
+    }
+    function closeVersionHistory() { vhBackdrop.classList.remove('open'); }
+    function closeWhatsNew() { wnBackdrop.classList.remove('open'); markVersionSeen(); }
+
+    vhClose.addEventListener('click', closeVersionHistory);
+    vhBackdrop.addEventListener('click', e => { if (e.target === vhBackdrop) closeVersionHistory(); });
+    wnClose.addEventListener('click', closeWhatsNew);
+    wnGotIt.addEventListener('click', closeWhatsNew);
+    wnOpenHistory.addEventListener('click', openVersionHistory);
+    wnBackdrop.addEventListener('click', e => { if (e.target === wnBackdrop) closeWhatsNew(); });
+    renderChangelogModal();
+
     window.addEventListener('keydown', e => {
+      if (vhBackdrop.classList.contains('open')) {
+        if (e.key === 'Escape') { e.preventDefault(); closeVersionHistory(); }
+        return;
+      }
+      if (wnBackdrop.classList.contains('open')) {
+        if (e.key === 'Escape' || e.key === ' ' || e.key === 'Enter') { e.preventDefault(); closeWhatsNew(); }
+        return;
+      }
       if (e.key === 'm' || e.key === 'M') { S.settings.muted = !S.settings.muted; persist(); }
       else if (e.key === 'Escape') {
         if (S.state === 'playing') S.state = 'paused';
@@ -1594,8 +1915,10 @@
         else if (['chapters', 'badges', 'settings', 'help'].includes(S.state)) S.state = 'title';
         syncWebControls();
       } else if (e.key === ' ' || e.key === 'Enter') {
-        if (S.state === 'playing') { e.preventDefault(); takePhoto(); }
+        if (S.state === 'playing' && e.key === ' ') { e.preventDefault(); takePhoto(); }
         else if (['stageintro', 'breaking', 'stageclear', 'demonetized'].includes(S.state)) { e.preventDefault(); advanceFlow(); }
+      } else if (e.key === 'r' || e.key === 'R') {
+        if (S.isEndless) loadEndless(false); else loadStage(1, true, true);
       }
     });
 
@@ -1611,6 +1934,9 @@
     loadSave();
     loadStage(1, true, false);
     S.state = 'title';
+    if (S.settings.lastSeenVersion !== VERSION) {
+      wnBackdrop.classList.add('open');
+    }
     syncWebControls();
     requestAnimationFrame(frame);
   })();
